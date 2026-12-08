@@ -38,6 +38,9 @@ import {G} from 'react-native-svg';
 import {dispatchAddAPI} from '../../../redux/actionDispatchers/Api-dispatchers';
 import {ButtonContainer} from '../../../components/ButtonContainer';
 import UpdateModel from '../../../components/UpdateModel';
+import EmployeeDashboardSection, {
+  SubordinateHierarchyCard,
+} from '../../../components/EmployeeDashboardSection';
 const Home = ({user, authData, apiData}) => {
   const navigation = useNavigation();
 
@@ -45,6 +48,8 @@ const Home = ({user, authData, apiData}) => {
   const [refreshing, setRefreshing] = useState(false);
   const [isLoading, setisLoading] = useState(true);
   const [GraphApiDate, setGraphApiDate] = useState(null);
+  const [hierarchy, setHierarchy] = useState(null);
+  const [hierarchyLoading, setHierarchyLoading] = useState(true);
 
   const [UpdateDetails, setUpdateDetails] = useState({
     status: false,
@@ -59,6 +64,7 @@ const Home = ({user, authData, apiData}) => {
   useEffect(() => {
     getApiData();
     getNotification();
+    getHierarchy();
   }, []);
 
   // Handle back button to minimize app when on Home screen
@@ -78,7 +84,21 @@ const Home = ({user, authData, apiData}) => {
     setRefreshing(true);
     getApiData();
     getNotification();
+    getHierarchy();
   }, []);
+
+  const getHierarchy = () => {
+    setHierarchyLoading(true);
+    API.getAuthAPI(
+      END_POINT.afterAuth.subordinatesOverview,
+      authData.sessionId,
+      null,
+      res => {
+        setHierarchyLoading(false);
+        setHierarchy(res?.status ? res?.data?.data || null : null);
+      },
+    );
+  };
 
   const getNotification = async () => {
     await API.getAuthAPI(
@@ -258,7 +278,11 @@ const Home = ({user, authData, apiData}) => {
       let screenName = ScreenIdentifiers.AllLeadsScreen;
 
       if (res === 'allImportedLeads') {
-        navigation.navigate(ScreenIdentifiers.ImportedLead);
+        // fresh params (ts) so no old employee filter stays applied
+        navigation.navigate(ScreenIdentifiers.ImportedLead, {
+          assignedAgent: null,
+          ts: Date.now(),
+        });
       } else {
         switch (res) {
           case 'alllead':
@@ -274,8 +298,11 @@ const Home = ({user, authData, apiData}) => {
             screenName = ScreenIdentifiers.Home;
             break;
         }
+        // explicit reset params: a filter left over from the employee
+        // dashboard must never stay applied on the main cards
         navigation.navigate(ScreenIdentifiers.Dashboard, {
           screen: screenName,
+          params: {assignedAgent: null, leadStatus: null, ts: Date.now()},
         });
       }
     };
@@ -408,7 +435,7 @@ const Home = ({user, authData, apiData}) => {
     const onItemPress = res => {
       navigation.navigate(ScreenIdentifiers.Dashboard, {
         screen: ScreenIdentifiers.AllLeadsScreen,
-        params: res,
+        params: {...res, assignedAgent: null, ts: Date.now()},
       });
     };
 
@@ -1035,7 +1062,16 @@ const Home = ({user, authData, apiData}) => {
         {ApiData ? (
           <View style={{flex: 1, width: '100%'}}>
             {renderView()}
+            <EmployeeDashboardSection
+              authData={authData}
+              hierarchy={hierarchy}
+              hierarchyLoading={hierarchyLoading}
+            />
             {renderSalesView()}
+            <SubordinateHierarchyCard
+              hierarchy={hierarchy}
+              loading={hierarchyLoading}
+            />
             {ApiData?.paymentOverview && graphView()}
             {GraphApiDate && graphCircleView()}
             {ApiData?.employeePerformance && EmployeePerformance()}
@@ -1050,9 +1086,11 @@ const Home = ({user, authData, apiData}) => {
           </View>
         )}
       </ScrollView>
-      <FloatingButton
-        onClick={() => navigation.navigate(ScreenIdentifiers.AddLeadScreen)}
-      />
+      {user?.loginType !== 'Sales Coordinator' && (
+        <FloatingButton
+          onClick={() => navigation.navigate(ScreenIdentifiers.AddLeadScreen)}
+        />
+      )}
       <UpdateModel
         isModalVisible={UpdateDetails?.status}
         closeModal={() =>

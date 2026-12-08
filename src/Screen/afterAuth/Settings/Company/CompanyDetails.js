@@ -151,6 +151,9 @@ const CompanyDetails = ({ user, authData }) => {
             <View style={{ ...styles.dropdown, borderColor: 'gray', justifyContent: 'center', paddingHorizontal: 10 }}>
               <Text style={{ fontSize: 16, color: COLORS.Gray, fontWeight: "600" }}>{value || placeholder}</Text>
             </View> : <Dropdown
+      search
+      searchPlaceholder="Search..."
+      inputSearchStyle={{height: 40, fontSize: 16, color: '#000'}}
               style={[styles.dropdown, focusStates[field] && { borderColor: 'gray' }]}
               placeholderStyle={styles.placeholderStyle}
               selectedTextStyle={styles.selectedTextStyle}

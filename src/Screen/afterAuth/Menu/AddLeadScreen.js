@@ -29,6 +29,7 @@ import {END_POINT} from '../../../API/UrlProvider';
 import DatePicker from 'react-native-date-picker';
 import {formatCreatedAt, validateEmail} from '../../../utils';
 import {showToast} from '../../../components/showToast';
+import {apiErrorMessage} from '../../../utils/apiError';
 import PhoneInput from 'react-native-phone-number-input';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
 
@@ -129,7 +130,7 @@ const AddLeadScreen = ({user, authData, route}) => {
         if (res?.status) {
           setApiData(res?.data?.data || null);
         } else {
-          showToast('Something went wrong');
+          showToast(apiErrorMessage(res, 'Could not load the form lists'));
         }
       },
     );
@@ -144,6 +145,9 @@ const AddLeadScreen = ({user, authData, route}) => {
 
   const renderDropdown = (data, placeholder, value, field) => (
     <Dropdown
+      search
+      searchPlaceholder="Search..."
+      inputSearchStyle={{height: 40, fontSize: 16, color: '#000'}}
       style={[styles.dropdown, focusStates[field] && {borderColor: 'gray'}]}
       placeholderStyle={styles.placeholderStyle}
       selectedTextStyle={styles.selectedTextStyle}
@@ -325,6 +329,8 @@ const AddLeadScreen = ({user, authData, route}) => {
               : 'Select Date & Time *'}
           </Text>
         </Pressable>
+        {route.params?.screenType !== 'Update Details' && (
+          <>
         <Text style={{...styles.title, marginTop: 10}}>{'Description *'}</Text>
         <TextInput
           secureTextEntry={false}
@@ -346,6 +352,8 @@ const AddLeadScreen = ({user, authData, route}) => {
           }}
           multiline={true}
         />
+          </>
+        )}
 
         {route.params?.screenType === 'Update Details' && (
           <View>
@@ -550,7 +558,10 @@ const AddLeadScreen = ({user, authData, route}) => {
       formState?.leadWonAmount === null
     ) {
       showToast('Please enter Won amount');
-    } else if (formState.description === '') {
+    } else if (
+      route.params?.screenType !== 'Update Details' &&
+      formState.description === ''
+    ) {
       showToast('Please enter the description.');
     } else if (route.params?.screenType === 'Update Details' && formState.comment === '') {
       showToast('Please enter valid comment.');
@@ -581,7 +592,10 @@ const AddLeadScreen = ({user, authData, route}) => {
       ...(formState?.agent.Id && {assignedAgent: formState?.agent.Id}),
       ...(formState?.status.Id && {leadStatus: formState?.status.Id}),
       followUpDate: followUpDate + '' || '',
-      description: formState?.description || '',
+      // not sent on update, so the lead keeps its saved description
+      ...(route.params?.screenType !== 'Update Details' && {
+        description: formState?.description || '',
+      }),
       ...(route.params?.screenType === 'Update Details' && {
         comment: formState?.comment || '',
       }),
@@ -625,7 +639,7 @@ const AddLeadScreen = ({user, authData, route}) => {
           setFormState(formList);
           setFocusStates(focusList);
         } else {
-          showToast('something went wrong.');
+          showToast(apiErrorMessage(res, 'Lead not saved'));
         }
       });
     } else {
@@ -638,7 +652,7 @@ const AddLeadScreen = ({user, authData, route}) => {
           setFormState(formList);
           setFocusStates(focusList);
         } else {
-          showToast('something went wrong.');
+          showToast(apiErrorMessage(res, 'Lead not updated'));
         }
       });
     }

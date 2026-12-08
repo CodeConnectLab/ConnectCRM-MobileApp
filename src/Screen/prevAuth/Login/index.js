@@ -100,6 +100,7 @@ const LoginScreen = ({ user, authData }) => {
             email: res?.data?.user?.email || null,
             image: res?.data?.user?.profilePic || null,
             loginType: res?.data?.user?.role || null,
+            bookingStatus: !!res?.data?.user?.bookingStatus,
             // userData: res?.data?.user?.company || null,
             bio: res?.data?.user?.bio || null,
             companyData: res?.data?.user?.company || null

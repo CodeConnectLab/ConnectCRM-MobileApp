@@ -98,6 +98,9 @@ const UpdateCompany = ({user, authData}) => {
 
   const renderDropdown = (data, placeholder, value, field) => (
     <Dropdown
+      search
+      searchPlaceholder="Search..."
+      inputSearchStyle={{height: 40, fontSize: 16, color: '#000'}}
       style={[styles.dropdown, focusStates[field] && {borderColor: 'gray'}]}
       placeholderStyle={styles.placeholderStyle}
       selectedTextStyle={styles.selectedTextStyle}

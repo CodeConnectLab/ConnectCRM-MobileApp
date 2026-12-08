@@ -1,6 +1,7 @@
 import {Text, Dimensions, Platform, Linking} from 'react-native';
 import {AppVersion} from './staticData';
 import {showToast} from '../components/showToast';
+import {normalizePhone} from './phone';
 
 export const screenWidth = Dimensions.get('window').width;
 
@@ -100,12 +101,12 @@ export const VersionView = (
 
 export const openWhatsApp = (contactNumber, name) => {
   try {
-    let number = contactNumber || '';
-    const message = `Hello ${name || ''}`;
-
-    if (!number.startsWith('+91')) {
-      number = `+91${number}`;
+    const number = normalizePhone(contactNumber).replace('+', '');
+    if (!number) {
+      showToast('Mobile number is not available for this lead.');
+      return;
     }
+    const message = encodeURIComponent(`Hello ${name || ''}`);
 
     let whatsappUrl = '';
     if (Platform.OS === 'android') {
@@ -127,26 +128,20 @@ export const openWhatsApp = (contactNumber, name) => {
 };
 
 export const openDialer = contactNumber => {
-  let number = contactNumber || '';
-  if (!number.startsWith('+91')) {
-    number = `+91${number}`;
+  const number = normalizePhone(contactNumber);
+  if (!number) {
+    showToast('Mobile number is not available for this lead.');
+    return;
   }
   const url = `tel:${number}`;
-  Linking.canOpenURL(url)
-    .then(supported => {
-      if (supported) {
-        Linking.openURL(url).catch(err => {
-          console.error('Error opening URL:', err);
-          showToast('Error', 'Unable to open dialer. Please try again.');
-        });
-      } else {
-        showToast(
-          'Dialer Not Available',
-          'It seems like your device does not have a compatible dialer app. Please check your phone settings.',
-        );
-      }
-    })
-    .catch(err => console.error('Error checking URL support:', err));
+  // open directly: canOpenURL can say "no" on Android 11+ even when a dialer exists
+  Linking.openURL(url).catch(err => {
+    console.error('Error opening dialer:', err);
+    showToast(
+      'Dialer Not Available',
+      'It seems like your device does not have a compatible dialer app. Please check your phone settings.',
+    );
+  });
 };
 
 // export const openDialer = contactNumber => {

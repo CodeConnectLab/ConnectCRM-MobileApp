@@ -6,7 +6,7 @@ import {COLORS} from '../../../styles/themes';
 import {LeadContainer} from '../../../components/LeadContainer';
 import {END_POINT} from '../../../API/UrlProvider';
 
-const ImportedLead = ({user, authData}) => {
+const ImportedLead = ({user, authData, route}) => {
   return (
     <MainContainer
       HaderName={"Imported Lead's"}
@@ -16,6 +16,7 @@ const ImportedLead = ({user, authData}) => {
         ENDUrl={END_POINT.afterAuth.getImported}
         authData={authData}
         type={'imported lead'}
+        selectData={route?.params || null}
       />
     </MainContainer>
   );

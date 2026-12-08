@@ -92,6 +92,24 @@ const Sidebar = ({ user, onClose, onUpdate, refreshing = false, onRefresh, navig
         //     sublist: null
         // },
         {
+            id: 7,
+            title: 'Booking',
+            subTitle: 'Bookings, payments and performance',
+            icon: ImagerHanlde.BottomNav.bar_chart,
+            ScreenName: ScreenIdentifiers.BookingDashboard,
+            IsVisable: false,
+            // Same as web: shown only for users who have booking enabled
+            requiresBooking: true,
+            sublist: [
+                { id: 1, title: "Overview", icon: ImagerHanlde.MenuNav.layers, ScreenName: ScreenIdentifiers.BookingDashboard, type: "Menu" },
+                { id: 2, title: "Add Booking", icon: ImagerHanlde.BottomNav.add_user, ScreenName: ScreenIdentifiers.AddEditBooking, params: {}, type: "Menu" },
+                { id: 3, title: "All Booking", icon: ImagerHanlde.MenuNav.layers, ScreenName: ScreenIdentifiers.BookingList, params: { type: 'all' }, type: "Menu" },
+                { id: 4, title: "New Booking", icon: ImagerHanlde.MenuNav.layers, ScreenName: ScreenIdentifiers.BookingList, params: { type: 'new' }, type: "Menu" },
+                { id: 5, title: "Cancel Booking", icon: ImagerHanlde.MenuNav.layers, ScreenName: ScreenIdentifiers.BookingList, params: { type: 'cancelled' }, type: "Menu" },
+                { id: 6, title: "Upcoming Payments", icon: ImagerHanlde.MenuNav.layers, ScreenName: ScreenIdentifiers.BookingList, params: { type: 'upcoming' }, type: "Menu" },
+            ]
+        },
+        {
             id: 6,
             title: 'Setting',
             subTitle: 'Customize Your Preferences and Manage Your Options',
@@ -118,6 +136,27 @@ const Sidebar = ({ user, onClose, onUpdate, refreshing = false, onRefresh, navig
                     title: "Product & Service",
                     icon: ImagerHanlde.meetingIcon,
                     ScreenName: ScreenIdentifiers.ProductService,
+                    type: "Menu"
+                },
+                {
+                    id: 7,
+                    title: "Notification Settings",
+                    icon: ImagerHanlde.MenuNav.layers,
+                    ScreenName: ScreenIdentifiers.NotificationSettings,
+                    type: "Menu"
+                },
+                {
+                    id: 6,
+                    title: "Payment Plans",
+                    icon: ImagerHanlde.MenuNav.layers,
+                    ScreenName: ScreenIdentifiers.PaymentPlans,
+                    type: "Menu"
+                },
+                {
+                    id: 5,
+                    title: "CRM Fields",
+                    icon: ImagerHanlde.MenuNav.layers,
+                    ScreenName: ScreenIdentifiers.CRMFields,
                     type: "Menu"
                 },
                 {
@@ -185,7 +224,7 @@ const Sidebar = ({ user, onClose, onUpdate, refreshing = false, onRefresh, navig
             }
             else {
                 onClose();
-                navigate(res?.ScreenName)
+                navigate(res?.ScreenName, res?.params || null)
             }
         };
 
@@ -202,7 +241,7 @@ const Sidebar = ({ user, onClose, onUpdate, refreshing = false, onRefresh, navig
                 });
 
             } else {
-                navigate(res?.ScreenName)
+                navigate(res?.ScreenName, res?.params || null)
             }
         }
 
@@ -245,8 +284,14 @@ const Sidebar = ({ user, onClose, onUpdate, refreshing = false, onRefresh, navig
                 </Pressable>
                 {item?.IsVisable && item?.sublist !== null && item?.sublist
                     .filter(subItem => {
-                        // Hide Product & Service menu when user is not Super Admin
-                        if (subItem.title === "Product & Service" && user?.loginType !== 'Super Admin') {
+                        // Same as web: setup options (Company, Department, Product &
+                        // Service, CRM Fields) are for Super Admin only. Everyone
+                        // else only gets Logout.
+                        if (subItem.title !== "Logout" && user?.loginType !== 'Super Admin' && item?.title === 'Setting') {
+                            return false;
+                        }
+                        // Sales Coordinator cannot add leads
+                        if (subItem.title === 'Add Lead' && user?.loginType === 'Sales Coordinator') {
                             return false;
                         }
                         return true;
@@ -292,7 +337,11 @@ const Sidebar = ({ user, onClose, onUpdate, refreshing = false, onRefresh, navig
                 }>
                 {userProfile()}
                 <View style={{ gap: 10, marginTop: 10 }}>
-                    {menuData.map(renderMenuItem)}
+                    {menuData
+                        .filter(m => !m.requiresBooking || user?.bookingStatus)
+                        // Sales Coordinator: only Dashboard, Lead's (view) and Setting (= Logout)
+                        .filter(m => user?.loginType !== 'Sales Coordinator' || ['Dashboard', "Lead's", 'Setting'].includes(m.title))
+                        .map(renderMenuItem)}
                 </View>
 
             </ScrollView>

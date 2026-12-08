@@ -112,6 +112,7 @@ const Dashboard = ({user, authData, apiData}) => {
             email: res?.data?.data?.email || null,
             image: res?.data?.data?.profilePic || null,
             loginType: res?.data?.data?.role || null,
+            bookingStatus: !!res?.data?.data?.bookingStatus,
             bio: res?.data?.data?.bio || null,
           };
           dispatchAddUser(AddData);

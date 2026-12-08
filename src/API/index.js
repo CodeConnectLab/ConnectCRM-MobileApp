@@ -146,6 +146,45 @@ export const putAuthAPI = (
   }
 };
 
+export const deleteAuthAPI = (
+  body = null,
+  endPoint,
+  userToken = null,
+  navigation = null,
+  callback,
+) => {
+  try {
+    const config = {
+      method: 'delete',
+      url: `${BASE_URL}${endPoint}`,
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        ...(userToken && {Authorization: userToken}),
+      },
+      ...(body && {data: body}),
+    };
+    axios(config)
+      .then(function (response) {
+        if (response?.status === 200 || response?.status === 201) {
+          callback({status: true, data: response?.data?.data});
+        } else {
+          callback({status: false, data: null});
+        }
+      })
+      .catch(function (error) {
+        callback({
+          status: false,
+          error: error,
+          data: null,
+          message: error?.response?.data?.message || error?.message || '',
+        });
+      });
+  } catch (error) {
+    callback({status: false, error: error, data: null, type: 'catch'});
+  }
+};
+
 export const postFileUploadAPI = (
   body = null,
   endPoint,
@@ -256,6 +295,7 @@ export const API = {
   getAuthAPI,
   postAuthAPI,
   putAuthAPI,
+  deleteAuthAPI,
   postFileUploadAPI,
   putFileUploadAPI,
 };

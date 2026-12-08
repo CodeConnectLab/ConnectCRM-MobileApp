@@ -3,7 +3,13 @@
 /* eslint-disable react/no-unstable-nested-components */
 /* eslint-disable react-native/no-inline-styles */
 /* eslint-disable no-undef */
-import React, {useCallback, useContext, useEffect, useState} from 'react';
+import React, {
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import {
   View,
   StyleSheet,
@@ -26,6 +32,7 @@ import {ButtonContainer} from '../components/ButtonContainer';
 import {API} from '../API';
 import {END_POINT} from '../API/UrlProvider';
 import {useNavigation, CommonActions} from '@react-navigation/native';
+import {useSelector} from 'react-redux';
 import {formatCreatedAt, openDialer, openWhatsApp} from '../utils';
 import {ScreenIdentifiers} from '../routes';
 import {showToast} from './showToast';
@@ -46,6 +53,8 @@ export const formList = {
   formattedValue: '+91',
   startDate: '',
   endDate: '',
+  createdStartDate: '',
+  createdEndDate: '',
   leadWonAmount: null,
   leadLostReason: {Id: null, Name: null},
   agent: {Id: null, Name: null},
@@ -72,6 +81,9 @@ export const LeadContainer = ({
   selectData = null,
 }) => {
   const navigation = useNavigation();
+  // Sales Coordinator: view-only (no edit, no call / WhatsApp, no bulk actions)
+  const isCoordinator =
+    useSelector(state => state.userReducer?.loginType) === 'Sales Coordinator';
 
   const [refreshing, setRefreshing] = useState(false);
   const [isLoading, setisLoading] = useState(true);
@@ -100,22 +112,31 @@ export const LeadContainer = ({
     getAPIData();
   }, [searchText, selectFilter]);
 
+  // Filter forced by the employee dashboard card (employee + optional status)
+  const getForcedFilter = () => ({
+    ...formList,
+    status: {
+      ...formList.status,
+      Id: selectData?.leadStatus || null,
+    },
+    agent: selectData?.assignedAgent
+      ? {Id: selectData.assignedAgent, Name: selectData?.assignedAgentName || null}
+      : formList.agent,
+  });
+
   useEffect(() => {
-    if (selectData?.leadStatus) {
-      const updatedFormList = {
-        ...selectFilter,
-        // startDate: today,
-        // endDate: tomorrow,
-        status: {
-          ...selectFilter.status,
-          Id: selectData?.leadStatus || null,
-        },
-      };
-      setselectFilter(updatedFormList);
-      setFormState(updatedFormList);
+    if (
+      selectData?.leadStatus ||
+      selectData?.assignedAgent ||
+      selectData?.ts
+    ) {
+      // also runs for plain card taps (ts only) -> clears any old filter
+      const forced = getForcedFilter();
+      setselectFilter(forced);
+      setFormState(forced);
       setisLoading(true);
     }
-  }, [selectData?.leadStatus]);
+  }, [selectData?.leadStatus, selectData?.assignedAgent, selectData?.ts]);
 
   useEffect(() => {
     getLeadTypeData();
@@ -136,12 +157,17 @@ export const LeadContainer = ({
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    setselectFilter(formList);
+    // keep the dashboard-forced filter (employee/status) on pull-to-refresh
+    const base =
+      selectData?.leadStatus || selectData?.assignedAgent
+        ? getForcedFilter()
+        : formList;
+    setselectFilter(base);
     setPageNumber(1);
-    setFormState(formList);
+    setFormState(base);
     await getAPIData();
     getLeadTypeData();
-  }, []);
+  }, [selectData]);
 
   const buildAPIUrl = PageNo => {
     const params = new URLSearchParams();
@@ -163,28 +189,44 @@ export const LeadContainer = ({
       params.append('assignedAgent', selectFilter.agent.Id);
     }
 
+    // Local calendar date (toISOString would shift the day for IST users)
+    const toYMD = d => {
+      const dt = new Date(d);
+      const mm = `${dt.getMonth() + 1}`.padStart(2, '0');
+      const dd = `${dt.getDate()}`.padStart(2, '0');
+      return `${dt.getFullYear()}-${mm}-${dd}`;
+    };
     if (selectFilter?.startDate) {
-      params.append(
-        'startDate',
-        selectFilter?.startDate?.toISOString().split('T')[0],
-      );
+      params.append('startDate', toYMD(selectFilter.startDate));
     }
     if (selectFilter?.endDate) {
-      params.append(
-        'endDate',
-        selectFilter?.endDate?.toISOString().split('T')[0],
-      );
+      params.append('endDate', toYMD(selectFilter.endDate));
+    }
+    // Created-date range (only one date type is used at a time, like the web)
+    if (selectFilter?.createdStartDate) {
+      params.append('createdStartDate', toYMD(selectFilter.createdStartDate));
+    }
+    if (selectFilter?.createdEndDate) {
+      params.append('createdEndDate', toYMD(selectFilter.createdEndDate));
     }
 
     return `${ENDUrl}?${params.toString()}`;
   };
 
+  // Only the latest request may update the list (an older unfiltered response
+  // must not overwrite the filtered one)
+  const latestFetchRef = useRef(0);
+
   const getAPIData = async () => {
+    const requestId = ++latestFetchRef.current;
     const APIURL = await buildAPIUrl(1);
     setLeadData([]);
     setStoreData([]);
 
     API.getAuthAPI(APIURL, authData?.sessionId, navigation, res => {
+      if (requestId !== latestFetchRef.current) {
+        return;
+      }
       setRefreshing(false);
       setisLoading(false);
       if (res?.status) {
@@ -199,7 +241,8 @@ export const LeadContainer = ({
         } else {
           setPageNumber(1);
           setLeadData([]);
-          setStoreData(null);
+          // keep a zero total so the header shows "Total Leads: 0"
+          setStoreData({pagination: {total: 0, totalPages: 0}});
         }
       } else {
         setPageNumber(1);
@@ -216,6 +259,9 @@ export const LeadContainer = ({
   };
 
   const handleLongPress = id => {
+    if (isCoordinator) {
+      return;
+    }
     if (selectedItems.includes(id)) {
       setSelectedItems(selectedItems.filter(item => item !== id));
     } else {
@@ -297,7 +343,7 @@ export const LeadContainer = ({
                 style={styles.profileBgImage}
               />
             </View>
-            {isOverdue(item?.followUpDate) && (
+            {isOverdue(item?.followUpDate, item?.leadStatus?._id) && (
               <View
                 style={{
                   backgroundColor: COLORS.Red,
@@ -349,7 +395,7 @@ export const LeadContainer = ({
                     : ''}
                 </Text>
               </View>
-              {selectedItems?.length === 0 && (
+              {selectedItems?.length === 0 && !isCoordinator && (
                 <Pressable
                   onPress={() => handleQuickEdit(item)}
                   style={{
@@ -491,7 +537,7 @@ export const LeadContainer = ({
               />
             )}
           </View>
-        ) : (
+        ) : isCoordinator ? null : (
           <View style={{alignItems: 'center', gap: 5}}>
             <Pressable
               onPress={() => {
@@ -658,8 +704,14 @@ export const LeadContainer = ({
     return uniqueItems;
   };
 
-  const isOverdue = followUpDate => {
+  const isOverdue = (followUpDate, leadStatusId) => {
     if (!followUpDate) return false;
+
+    // Won / Lost leads are closed, never overdue
+    if (leadStatusId) {
+      const st = (LeadType?.status || []).find(x => x?._id === leadStatusId);
+      if (st?.wonStatus || st?.lossStatus) return false;
+    }
 
     const followUp = new Date(followUpDate);
     const now = new Date();
@@ -674,6 +726,9 @@ export const LeadContainer = ({
 
   const renderDropdown = (data, placeholder, value, field) => (
     <Dropdown
+      search
+      searchPlaceholder="Search..."
+      inputSearchStyle={{height: 40, fontSize: 16, color: '#000'}}
       style={[styles.dropdown, focusStates[field] && {borderColor: 'gray'}]}
       placeholderStyle={styles.placeholderStyle}
       selectedTextStyle={styles.selectedTextStyle}
@@ -860,6 +915,31 @@ export const LeadContainer = ({
                 </View>
               ) : null
             }
+            ListHeaderComponent={
+              storeData?.pagination?.total !== undefined ? (
+                <View style={styles.totalRow}>
+                  <Text style={styles.totalText}>
+                    {'Total Leads: '}
+                    <Text style={{fontWeight: '800'}}>
+                      {Number(storeData.pagination.total || 0).toLocaleString(
+                        'en-IN',
+                      )}
+                    </Text>
+                  </Text>
+                  {(searchText ||
+                    selectFilter?.agent?.Id ||
+                    selectFilter?.status?.Id ||
+                    selectFilter?.service?.Id ||
+                    selectFilter?.source?.Id ||
+                    selectFilter?.startDate ||
+                    selectFilter?.endDate ||
+                    selectFilter?.createdStartDate ||
+                    selectFilter?.createdEndDate) && (
+                    <Text style={styles.totalBadge}>{'Filter applied'}</Text>
+                  )}
+                </View>
+              ) : null
+            }
             ListFooterComponent={getListFooter}
             onEndReachedThreshold={0.1}
             onScroll={handleScroll}
@@ -879,6 +959,7 @@ export const LeadContainer = ({
         closeModal={() => setIsvisable(false)}
         dataList={LeadType || null}
         Type={1}
+        showCreatedDate={true}
         formData={formState}
         staticData={formList}
         onUpdate={res => HandleFilterUpdate(res)}
@@ -898,6 +979,23 @@ export const LeadContainer = ({
 };
 
 const styles = StyleSheet.create({
+  totalRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+  },
+  totalText: {fontSize: 13, color: COLORS.Black, fontWeight: '600'},
+  totalBadge: {
+    fontSize: 11,
+    color: '#1d4ed8',
+    backgroundColor: '#dbeafe',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+    overflow: 'hidden',
+  },
   dropdown: {
     flex: 1,
     height: 40,

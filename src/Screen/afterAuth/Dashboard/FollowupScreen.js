@@ -5,13 +5,14 @@ import MainContainer from '../../../components/MainContainer';
 import {LeadContainer} from '../../../components/LeadContainer';
 import {END_POINT} from '../../../API/UrlProvider';
 
-const FollowupScreen = ({user, authData}) => {
+const FollowupScreen = ({user, authData, route}) => {
   return (
     <MainContainer paddingTop={0}>
       <LeadContainer
         ENDUrl={END_POINT.afterAuth.getFollowup}
         authData={authData}
         type={'followup'}
+        selectData={route?.params || null}
       />
     </MainContainer>
   );
