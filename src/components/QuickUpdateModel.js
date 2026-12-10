@@ -5,6 +5,7 @@
 /* eslint-disable react-native/no-inline-styles */
 /* eslint-disable react/self-closing-comp */
 import React, {useContext, useEffect, useState} from 'react';
+import {apiErrorMessage} from '../utils/apiError';
 import Modal from 'react-native-modal';
 import {
   View,
@@ -99,6 +100,9 @@ const QuickUpdateModel = ({
 
   const renderDropdown = (data, placeholder, value, field) => (
     <Dropdown
+      search
+      searchPlaceholder="Search..."
+      inputSearchStyle={{height: 40, fontSize: 16, color: '#000'}}
       style={[styles.dropdown, focusStates[field] && {borderColor: 'gray'}]}
       placeholderStyle={styles.placeholderStyle}
       selectedTextStyle={styles.selectedTextStyle}
@@ -219,7 +223,7 @@ const QuickUpdateModel = ({
           statusName: formState?.status?.Name,
         });
       } else {
-        showToast('something went wrong.');
+        showToast(apiErrorMessage(res, 'Lead not updated'));
       }
     });
   };

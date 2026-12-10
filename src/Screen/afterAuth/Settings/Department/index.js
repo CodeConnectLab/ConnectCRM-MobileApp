@@ -2,6 +2,7 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 import React, { useCallback, useEffect, useState } from 'react';
 import { connect } from 'react-redux';
+import { useNavigation } from '@react-navigation/native';
 import MainContainer from '../../../../components/MainContainer';
 import {
   View,
@@ -21,11 +22,55 @@ import { ImagerHanlde } from '../../../../utils/ImageProvider';
 import SkeletonLoader from '../../../../components/SkeletonLoader';
 import { navigate } from '../../../../routes/RootNavigation';
 import { ScreenIdentifiers } from '../../../../routes';
+import FloatingButton from '../../../../components/FloatingButton';
+import { showToast } from '../../../../components/showToast';
+import { useUserRole } from '../../../../utils/useUserRole';
+import { Alert, Modal, ScrollView } from 'react-native';
 
 const DepartmentScreen = ({ user, authData }) => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [departmentList, setDepartmentList] = useState([]);
+  const { isSuperAdmin } = useUserRole(user, authData);
+  // delete flow: the leads/tasks of the deleted user must go to another employee
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [transferTo, setTransferTo] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const askDelete = item => {
+    Alert.alert(
+      'Delete user',
+      `Delete ${item?.name}? Their leads will be transferred to another employee you choose next.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Continue', style: 'destructive', onPress: () => { setTransferTo(null); setDeleteTarget(item); } },
+      ],
+    );
+  };
+
+  const confirmDelete = () => {
+    if (!transferTo) {
+      showToast('Please select an employee to transfer leads to', 'Error', 'OK');
+      return;
+    }
+    setDeleting(true);
+    API.deleteAuthAPI(
+      { deleteUserId: deleteTarget?._id, LeadassigenUserId: transferTo },
+      END_POINT.afterAuth.deleteUser,
+      authData?.sessionId,
+      null,
+      res => {
+        setDeleting(false);
+        if (res?.status) {
+          setDeleteTarget(null);
+          showToast('User deleted successfully', 'Success', 'OK');
+          getAPICall();
+        } else {
+          showToast(res?.message || 'Failed to delete user', 'Error', 'OK');
+        }
+      },
+    );
+  };
 
 
   const toggleSwitch = dataItem => {
@@ -52,6 +97,13 @@ const DepartmentScreen = ({ user, authData }) => {
   useEffect(() => {
     getAPICall();
   }, []);
+
+  // reload when returning from the Add/Edit user screen
+  const navigation = useNavigation();
+  useEffect(() => {
+    const unsub = navigation.addListener('focus', () => getAPICall());
+    return unsub;
+  }, [navigation]);
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
@@ -150,6 +202,22 @@ const DepartmentScreen = ({ user, authData }) => {
               </View>
             )}
           </View>
+          {isSuperAdmin && item?.role !== 'Super Admin' && (
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
+              <Pressable
+                onPress={() => navigate(ScreenIdentifiers.AddEditUser, { item })}
+                style={styles.actionBtn}>
+                <Text style={{ color: COLORS.Blue, fontSize: 12, fontWeight: '700' }}>{'Edit'}</Text>
+              </Pressable>
+              {item?._id !== user?.id && (
+                <Pressable
+                  onPress={() => askDelete(item)}
+                  style={[styles.actionBtn, { borderColor: COLORS.Red }]}>
+                  <Text style={{ color: COLORS.Red, fontSize: 12, fontWeight: '700' }}>{'Delete'}</Text>
+                </Pressable>
+              )}
+            </View>
+          )}
         </View>
       </Pressable>
     );
@@ -191,11 +259,82 @@ const DepartmentScreen = ({ user, authData }) => {
           showsVerticalScrollIndicator={false}
         />
       )}
+      {isSuperAdmin && (
+        <FloatingButton
+          bottom={40}
+          onClick={() => navigate(ScreenIdentifiers.AddEditUser, { item: null })}
+        />
+      )}
+      <Modal
+        visible={!!deleteTarget}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDeleteTarget(null)}>
+        <View style={styles.modalBg}>
+          <View style={styles.modalBox}>
+            <Text style={{ fontSize: 16, fontWeight: '700', color: COLORS.Black }}>
+              {`Transfer ${deleteTarget?.name || ''}'s leads to`}
+            </Text>
+            <ScrollView style={{ maxHeight: 300, marginTop: 10 }}>
+              {(departmentList || [])
+                .filter(u => u.isActive && u._id !== deleteTarget?._id)
+                .map(u => (
+                  <Pressable
+                    key={u._id}
+                    onPress={() => setTransferTo(u._id)}
+                    style={[
+                      styles.pick,
+                      transferTo === u._id && { backgroundColor: COLORS.lightBlue },
+                    ]}>
+                    <Text style={{ color: COLORS.Black }}>{`${u.name} (${u.role})`}</Text>
+                  </Pressable>
+                ))}
+            </ScrollView>
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+              <Pressable
+                onPress={() => setDeleteTarget(null)}
+                style={[styles.mBtn, { backgroundColor: '#E5E7EB' }]}>
+                <Text style={{ fontWeight: '700', color: COLORS.Black }}>{'Cancel'}</Text>
+              </Pressable>
+              <Pressable
+                disabled={deleting}
+                onPress={confirmDelete}
+                style={[styles.mBtn, { backgroundColor: COLORS.Red, opacity: deleting ? 0.6 : 1 }]}>
+                <Text style={{ fontWeight: '700', color: COLORS.White }}>
+                  {deleting ? 'Deleting...' : 'Delete user'}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </MainContainer>
   );
 };
 
 const styles = StyleSheet.create({
+  actionBtn: {
+    borderWidth: 1,
+    borderColor: COLORS.Blue,
+    borderRadius: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 4,
+  },
+  modalBg: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  modalBox: { backgroundColor: COLORS.White, borderRadius: 12, padding: 16 },
+  pick: { padding: 12, borderRadius: 8 },
+  mBtn: {
+    flex: 1,
+    height: 42,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   viewBox: {
     marginHorizontal: 10,
     padding: 10,

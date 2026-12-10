@@ -112,6 +112,7 @@ const Dashboard = ({user, authData, apiData}) => {
             email: res?.data?.data?.email || null,
             image: res?.data?.data?.profilePic || null,
             loginType: res?.data?.data?.role || null,
+            bookingStatus: !!res?.data?.data?.bookingStatus,
             bio: res?.data?.data?.bio || null,
           };
           dispatchAddUser(AddData);
@@ -238,7 +239,10 @@ const Dashboard = ({user, authData, apiData}) => {
             component={screen}
             options={{
               headerShown: headerShown,
-              header: () => <HederHandle title={name} />,
+              // a card tap passes headerTitle (e.g. the status name) so the header names what is open
+              header: ({route}) => (
+                <HederHandle title={route?.params?.headerTitle || name} />
+              ),
               tabBarIcon: ({focused}) => (
                 <TabBarIcon icon={icon} label={name} focused={focused} />
               ),

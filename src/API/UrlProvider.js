@@ -1,6 +1,7 @@
 // import {TEST_URL, LIVE_URL} from '@env';
 
 // const TEST_URL = 'https://api.codeconnect.in/api/v1/';
+// For local testing on the Android emulator use: 'http://10.0.2.2:4000/api/v1/'
 const TEST_URL = 'https://crm.redkaizen.in/api/v1/';
 const LIVE_URL = 'https://crm.redkaizen.in/api/v1/';
 const TEST_URL1 = 'https://f067-45-118-156-30.ngrok-free.app/api/v1/';
@@ -18,6 +19,7 @@ export const END_POINT = {
   },
   afterAuth: {
     dashboard: 'dashboard/metrics',
+    subordinatesOverview: 'users/subordinates-overview',
     CallHistory: 'call-history',
     profile: 'users/profile',
     getAllLead: 'lead',
@@ -38,6 +40,8 @@ export const END_POINT = {
     getNotification: "getNotification",
     seenUpdate : "seenUpdate",
     updateCompanyDetails : 'updateCompanyDetails',
-    updateDepartment : 'updateDepartment/'
+    updateDepartment : 'updateDepartment/',
+    userRegister: 'register/users-register',
+    deleteUser: 'Delete-User'
   },
 };

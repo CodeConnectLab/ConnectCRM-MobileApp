@@ -135,6 +135,41 @@ const MainRoute = ({permissionsHandled = false}) => {
           options={fadAnimation}
         />
         <Stack.Screen
+          name={ScreenIdentifiers.NotificationSettings}
+          component={Screens.NotificationSettings}
+          options={fadAnimation}
+        />
+        <Stack.Screen
+          name={ScreenIdentifiers.PaymentPlans}
+          component={Screens.PaymentPlans}
+          options={fadAnimation}
+        />
+        <Stack.Screen
+          name={ScreenIdentifiers.BookingDashboard}
+          component={Screens.BookingDashboard}
+          options={fadAnimation}
+        />
+        <Stack.Screen
+          name={ScreenIdentifiers.BookingList}
+          component={Screens.BookingList}
+          options={fadAnimation}
+        />
+        <Stack.Screen
+          name={ScreenIdentifiers.AddEditBooking}
+          component={Screens.AddEditBooking}
+          options={fadAnimation}
+        />
+        <Stack.Screen
+          name={ScreenIdentifiers.CRMFields}
+          component={Screens.CRMFields}
+          options={fadAnimation}
+        />
+        <Stack.Screen
+          name={ScreenIdentifiers.AddEditUser}
+          component={Screens.AddEditUser}
+          options={fadAnimation}
+        />
+        <Stack.Screen
           name={ScreenIdentifiers.DepartmentDetails}
           component={Screens.DepartmentDetails}
           options={fadAnimation}

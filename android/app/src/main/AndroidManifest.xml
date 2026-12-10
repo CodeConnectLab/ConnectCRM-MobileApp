@@ -31,6 +31,17 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <queries>
+        <!-- Android 11+: lets the app see the phone / dialer app for tel: links -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="tel" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.DIAL" />
+        </intent>
+    </queries>
+
     <application
       android:name="praful.mobilecrm.MainApplication"
       android:label="@string/app_name"
@@ -61,12 +72,7 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
-        <intent-filter>
-            <action android:name="android.intent.action.VIEW" />
-            <category android:name="android.intent.category.DEFAULT" />
-            <category android:name="android.intent.category.BROWSABLE" />
-            <data android:scheme="tel" />
-        </intent-filter>
+        <!-- NOTE: no `tel` VIEW intent-filter here. It made this app a handler for tel: links, so tapping the call icon showed a chooser that listed the CRM itself. -->
       </activity>
     </application>
 </manifest>

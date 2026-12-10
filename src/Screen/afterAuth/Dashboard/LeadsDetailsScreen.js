@@ -42,6 +42,8 @@ import GeoLocationModel from '../../../components/GeoLocationModel';
 import {navigate} from '../../../routes/RootNavigation';
 
 const LeadsDetailsScreen = ({user, authData, route}) => {
+  // Sales Coordinator: view-only (no call / WhatsApp, no adding data)
+  const isCoordinator = user?.loginType === 'Sales Coordinator';
   //console.log(route?.params?.screenName);
   const navigation = useNavigation();
   const [ApiData, seApiData] = useState(null);
@@ -122,6 +124,8 @@ const LeadsDetailsScreen = ({user, authData, route}) => {
             </Pressable>
           )}
 
+          {!isCoordinator && (
+            <>
           <Pressable
             onPress={() =>
               openWhatsApp(
@@ -159,6 +163,8 @@ const LeadsDetailsScreen = ({user, authData, route}) => {
               style={{width: 18, height: 18}}
             />
           </Pressable>
+            </>
+          )}
         </View>
         <View
           style={{
@@ -929,7 +935,7 @@ const LeadsDetailsScreen = ({user, authData, route}) => {
             </View>
           )}
 
-          {ScreenType === 3 && (
+          {ScreenType === 3 && !isCoordinator && (
             <Pressable
               onPress={() => setIsModalVisible(true)}
               style={{

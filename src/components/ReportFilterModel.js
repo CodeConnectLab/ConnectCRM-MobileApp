@@ -30,6 +30,7 @@ const ReportFilterModel = ({
   onUpdate,
   formData = null,
   staticData = null,
+  showCreatedDate = false,
 }) => {
   const [touchY, setTouchY] = useState(0);
   const [formState, setFormState] = useState(formData);
@@ -46,6 +47,9 @@ const ReportFilterModel = ({
 
   const renderDropdown = (data, placeholder, value, field) => (
     <Dropdown
+      search
+      searchPlaceholder="Search..."
+      inputSearchStyle={{height: 40, fontSize: 16, color: '#000'}}
       style={[styles.dropdown, focusStates[field] && {borderColor: 'gray'}]}
       placeholderStyle={styles.placeholderStyle}
       selectedTextStyle={styles.selectedTextStyle}
@@ -95,6 +99,44 @@ const ReportFilterModel = ({
       onUpdate(formState);
     }
   };
+
+  // Only one date type at a time: created date OR follow-up date
+  const isCreatedDateUsed = Boolean(
+    formState?.createdStartDate || formState?.createdEndDate,
+  );
+  const isFollowUpDateUsed = showCreatedDate
+    ? Boolean(formState?.startDate || formState?.endDate)
+    : false;
+  const lockFollowUp = showCreatedDate && isCreatedDateUsed;
+
+  const renderDateBox = (field, placeholder, locked) => (
+    <Pressable
+      disabled={locked}
+      onPress={() => setFocusStates(prev => ({...prev, [field]: true}))}
+      style={{
+        ...styles.boxDrop,
+        marginTop: 5,
+        flex: 1,
+        height: 40,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderWidth: 0.5,
+        borderRadius: 10.67,
+        borderColor: '#F2F2F2',
+        backgroundColor: COLORS.lightWhite,
+        paddingHorizontal: 10,
+        opacity: locked ? 0.4 : 1,
+      }}>
+      <Text
+        style={{
+          flex: 1,
+          fontSize: 15,
+          color: formState?.[field] ? COLORS.Black : COLORS.LightGray,
+        }}>
+        {formState?.[field] ? formState[field].toDateString() : placeholder}
+      </Text>
+    </Pressable>
+  );
 
   const renderContent = () => (
     <View
@@ -205,6 +247,19 @@ const ReportFilterModel = ({
           )}
         </View>
 
+        {showCreatedDate && (
+          <>
+            <View style={{flexDirection: 'row', gap: 10}}>
+              <Text style={styles.dateLabel}>{'Created From'}</Text>
+              <Text style={styles.dateLabel}>{'Created To'}</Text>
+            </View>
+            <View style={{flexDirection: 'row', gap: 10}}>
+              {renderDateBox('createdStartDate', 'Created from', isFollowUpDateUsed)}
+              {renderDateBox('createdEndDate', 'Created to', isFollowUpDateUsed)}
+            </View>
+          </>
+        )}
+
         <View
           style={{
             flexDirection: 'row',
@@ -218,7 +273,7 @@ const ReportFilterModel = ({
               marginTop: 20,
               flex: 1,
             }}>
-            {'From Date'}
+            {showCreatedDate ? 'Follow-up From' : 'From Date'}
           </Text>
           <Text
             style={{
@@ -228,16 +283,18 @@ const ReportFilterModel = ({
               marginTop: 20,
               flex: 1,
             }}>
-            {'To Date'}
+            {showCreatedDate ? 'Follow-up To' : 'To Date'}
           </Text>
         </View>
 
         <View style={{flexDirection: 'row', gap: 10}}>
           <Pressable
+            disabled={lockFollowUp}
             onPress={() =>
               setFocusStates(prev => ({...prev, ['startDate']: true}))
             }
             style={{
+              opacity: lockFollowUp ? 0.4 : 1,
               ...styles.boxDrop,
               marginTop: 5,
               flex: 1,
@@ -263,10 +320,12 @@ const ReportFilterModel = ({
             </Text>
           </Pressable>
           <Pressable
+            disabled={lockFollowUp}
             onPress={() =>
               setFocusStates(prev => ({...prev, ['endDate']: true}))
             }
             style={{
+              opacity: lockFollowUp ? 0.4 : 1,
               ...styles.boxDrop,
               height: 40,
               marginTop: 5,
@@ -292,11 +351,31 @@ const ReportFilterModel = ({
             </Text>
           </Pressable>
         </View>
+        {showCreatedDate &&
+          (formState?.startDate ||
+            formState?.endDate ||
+            formState?.createdStartDate ||
+            formState?.createdEndDate) && (
+            <Pressable
+              onPress={() =>
+                setFormState(prev => ({
+                  ...prev,
+                  startDate: '',
+                  endDate: '',
+                  createdStartDate: '',
+                  createdEndDate: '',
+                }))
+              }>
+              <Text style={{color: COLORS.Blue, marginTop: 10, fontSize: 13}}>
+                {'Clear dates'}
+              </Text>
+            </Pressable>
+          )}
         <View
           style={{
             flexDirection: 'row',
             gap: 10,
-            marginTop: Type === 1 ? 80 : 40,
+            marginTop: Type === 1 ? 40 : 40,
             marginBottom: 0,
           }}>
           <Pressable
@@ -347,6 +426,20 @@ const ReportFilterModel = ({
         {renderContent()}
       </Modal>
 
+      {['createdStartDate', 'createdEndDate'].map(field => (
+        <DatePicker
+          key={field}
+          modal
+          open={Boolean(focusStates[field])}
+          date={formState?.[field] || new Date()}
+          mode="date"
+          onConfirm={selectedDate => {
+            setFocusStates(prev => ({...prev, [field]: false}));
+            handleInputChange(field, selectedDate);
+          }}
+          onCancel={() => setFocusStates(prev => ({...prev, [field]: false}))}
+        />
+      ))}
       <DatePicker
         modal
         open={focusStates['startDate']}
@@ -376,6 +469,13 @@ const ReportFilterModel = ({
 };
 
 const styles = StyleSheet.create({
+  dateLabel: {
+    fontSize: 14,
+    color: COLORS.Black,
+    fontWeight: '600',
+    marginTop: 14,
+    flex: 1,
+  },
   dropdown: {
     flex: 1,
     height: 50,

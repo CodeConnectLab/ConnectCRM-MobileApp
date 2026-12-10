@@ -24,7 +24,14 @@ import ImageViewScreen from '../Screen/afterAuth/ImageViewScreen';
 import Outsourcedlead from '../Screen/afterAuth/Menu/Outsourcedlead';
 import DepartmentScreen from '../Screen/afterAuth/Settings/Department';
 import DepartmentDetails from '../Screen/afterAuth/Settings/Department/DepartmentDetails';
+import AddEditUser from '../Screen/afterAuth/Settings/Department/AddEditUser';
 import ProductService from '../Screen/afterAuth/Settings/ProductService';
+import CRMFields from '../Screen/afterAuth/Settings/CRMFields';
+import PaymentPlans from '../Screen/afterAuth/Settings/PaymentPlans';
+import NotificationSettings from '../Screen/afterAuth/Settings/NotificationSettings';
+import BookingDashboard from '../Screen/afterAuth/Booking/BookingDashboard';
+import BookingList from '../Screen/afterAuth/Booking/BookingList';
+import AddEditBooking from '../Screen/afterAuth/Booking/AddEditBooking';
 import CalendarScreen from '../Screen/afterAuth/Menu/CalendarScreen';
 
 export const ScreenIdentifiers = {
@@ -54,7 +61,14 @@ export const ScreenIdentifiers = {
   Outsourcedlead: 'New Leads',
   DepartmentScreen: 'DepartmentScreen',
   DepartmentDetails: 'DepartmentDetails',
+  AddEditUser: 'AddEditUser',
   ProductService: 'ProductService',
+  CRMFields: 'CRMFields',
+  PaymentPlans: 'PaymentPlans',
+  NotificationSettings: 'NotificationSettings',
+  BookingDashboard: 'BookingDashboard',
+  BookingList: 'BookingList',
+  AddEditBooking: 'AddEditBooking',
   CalendarScreen: 'CalendarScreen'
 };
 
@@ -85,6 +99,13 @@ export const Screens = {
   Outsourcedlead,
   DepartmentScreen,
   DepartmentDetails,
+  AddEditUser,
   ProductService,
+  CRMFields,
+  PaymentPlans,
+  NotificationSettings,
+  BookingDashboard,
+  BookingList,
+  AddEditBooking,
   CalendarScreen
 };

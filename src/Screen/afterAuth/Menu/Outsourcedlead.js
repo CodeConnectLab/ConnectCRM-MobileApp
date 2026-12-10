@@ -6,13 +6,14 @@ import {COLORS} from '../../../styles/themes';
 import {LeadContainer} from '../../../components/LeadContainer';
 import {END_POINT} from '../../../API/UrlProvider';
 
-const Outsourcedlead = ({user, authData}) => {
+const Outsourcedlead = ({user, authData, route}) => {
   return (
     <MainContainer paddingTop={0}>
       <LeadContainer
         ENDUrl={END_POINT.afterAuth.getOutsourced}
         authData={authData}
         type={'Out sourced lead'}
+        selectData={route?.params || null}
       />
     </MainContainer>
   );

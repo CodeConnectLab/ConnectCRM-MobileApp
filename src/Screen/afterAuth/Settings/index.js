@@ -6,9 +6,11 @@ import {COLORS} from '../../../styles/themes';
 import {ScreenIdentifiers} from '../../../routes';
 import {ImagerHanlde} from '../../../utils/ImageProvider';
 import {navigate} from '../../../routes/RootNavigation';
+import {useUserRole} from '../../../utils/useUserRole';
 
 const Settings = ({user, authData}) => {
-  const SettingList = [
+  const {isSuperAdmin} = useUserRole(user, authData);
+  const AllSettings = [
     {
       id: 1,
       title: 'Company Details',
@@ -27,6 +29,24 @@ const Settings = ({user, authData}) => {
       img: ImagerHanlde.meetingIcon,
       screen: ScreenIdentifiers.ProductService,
     },
+    {
+      id: 7,
+      title: 'Notification Settings',
+      img: ImagerHanlde.MenuNav.layers,
+      screen: ScreenIdentifiers.NotificationSettings,
+    },
+    {
+      id: 6,
+      title: 'Payment Plans',
+      img: ImagerHanlde.MenuNav.layers,
+      screen: ScreenIdentifiers.PaymentPlans,
+    },
+    {
+      id: 4,
+      title: 'CRM Fields',
+      img: ImagerHanlde.MenuNav.layers,
+      screen: ScreenIdentifiers.CRMFields,
+    },
     // {
     //   id: 4,
     //   title: 'Subscription',
@@ -40,6 +60,12 @@ const Settings = ({user, authData}) => {
       screen: ScreenIdentifiers.LogoutScreen,
     },
   ];
+
+  // Same as web: setup options are for Super Admin only; every other role
+  // only gets Logout.
+  const SettingList = isSuperAdmin
+    ? AllSettings
+    : AllSettings.filter(i => i.screen === ScreenIdentifiers.LogoutScreen);
 
   const renderItem = ({item, index}) => {
     const ItemClickHandle = itemList => {
