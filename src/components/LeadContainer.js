@@ -493,6 +493,13 @@ export const LeadContainer = ({
             )} */}
           </View>
 
+          {item?.createdAt && !isNaN(new Date(item.createdAt).getTime()) && (
+            <Text style={styles.itemSubText}>
+              {'Created: '}
+              {formatCreatedAt(item.createdAt)}
+            </Text>
+          )}
+
           <View style={{flexDirection: 'row', gap: 10, alignItems: 'center'}}>
             <Image
               source={ImagerHanlde.chatbox}
@@ -808,7 +815,12 @@ export const LeadContainer = ({
           shadowOpacity: 0.2,
           shadowRadius: 4,
         }}>
-        <Text style={styles.title}>{'Bulk Action'}</Text>
+        <View style={{flexDirection: 'row', alignItems: 'center'}}>
+          <Text style={{...styles.title, flex: 1}}>{'Bulk Action'}</Text>
+          <Text style={styles.selectedCount}>
+            {`${selectedItems.length} selected`}
+          </Text>
+        </View>
         <View style={{...styles.boxDrop, marginTop: 10}}>
           {renderDropdown(
             LeadType?.agents,
@@ -985,6 +997,16 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 14,
     paddingVertical: 6,
+  },
+  selectedCount: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#1d4ed8',
+    backgroundColor: '#dbeafe',
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 10,
+    overflow: 'hidden',
   },
   totalText: {fontSize: 13, color: COLORS.Black, fontWeight: '600'},
   totalBadge: {

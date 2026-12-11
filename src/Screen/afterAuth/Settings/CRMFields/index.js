@@ -111,15 +111,16 @@ const CRMFields = ({user, authData}) => {
   const toggleApi = item =>
     put(item._id, {isApiRequired: !item.isApiRequired, name: item.name}, load);
 
-  // won / lost: only one status can be won and one lost, and a status cannot
-  // be both (same rule as the web)
+  // won: only one status can be won; lost: any number of statuses can be lost.
+  // A status cannot be both.
   const toggleWonLoss = (item, k) => {
     const other = k === 'wonStatus' ? 'lossStatus' : 'wonStatus';
     if (item[k]) {
       put(item._id, {[k]: false}, load);
       return;
     }
-    const clash = items.find(i => i._id !== item._id && i[k]);
+    const clash =
+      k === 'wonStatus' ? items.find(i => i._id !== item._id && i[k]) : null;
     const apply = () => {
       const run = () => put(item._id, {[k]: true, [other]: false}, load);
       if (clash) {

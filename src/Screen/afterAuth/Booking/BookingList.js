@@ -62,8 +62,8 @@ const BookingList = ({user, authData, route}) => {
   const type = route?.params?.type || 'all';
   const cfg = TYPES[type] || TYPES.all;
   const token = authData?.sessionId;
-  // only a Super Admin can remove a booking (the server checks it too)
-  const {isSuperAdmin} = useUserRole(user, authData);
+  // only the company owner can remove a booking (the server checks it too)
+  const {isCompanyOwner} = useUserRole(user, authData);
 
   const [items, setItems] = useState([]);
   const [page, setPage] = useState(1);
@@ -239,7 +239,7 @@ const BookingList = ({user, authData, route}) => {
             />
           </>
         )}
-        {isSuperAdmin && (
+        {isCompanyOwner && (
           <Pressable onPress={() => removeBooking(item)} style={styles.removeBtn}>
             <Text style={{color: COLORS.Red, fontSize: 12, fontWeight: '700'}}>
               {'Remove'}

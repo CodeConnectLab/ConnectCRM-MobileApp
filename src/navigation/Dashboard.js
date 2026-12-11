@@ -239,7 +239,10 @@ const Dashboard = ({user, authData, apiData}) => {
             component={screen}
             options={{
               headerShown: headerShown,
-              header: () => <HederHandle title={name} />,
+              // a card tap passes headerTitle (e.g. the status name) so the header names what is open
+              header: ({route}) => (
+                <HederHandle title={route?.params?.headerTitle || name} />
+              ),
               tabBarIcon: ({focused}) => (
                 <TabBarIcon icon={icon} label={name} focused={focused} />
               ),

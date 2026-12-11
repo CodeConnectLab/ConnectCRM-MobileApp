@@ -302,7 +302,12 @@ const Home = ({user, authData, apiData}) => {
         // dashboard must never stay applied on the main cards
         navigation.navigate(ScreenIdentifiers.Dashboard, {
           screen: screenName,
-          params: {assignedAgent: null, leadStatus: null, ts: Date.now()},
+          params: {
+            assignedAgent: null,
+            leadStatus: null,
+            headerTitle: null,
+            ts: Date.now(),
+          },
         });
       }
     };
@@ -435,7 +440,12 @@ const Home = ({user, authData, apiData}) => {
     const onItemPress = res => {
       navigation.navigate(ScreenIdentifiers.Dashboard, {
         screen: ScreenIdentifiers.AllLeadsScreen,
-        params: {...res, assignedAgent: null, ts: Date.now()},
+        params: {
+          ...res,
+          assignedAgent: null,
+          headerTitle: res?.title || null,
+          ts: Date.now(),
+        },
       });
     };
 

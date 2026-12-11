@@ -18,7 +18,7 @@ import {ButtonContainer} from './ButtonContainer';
 import {COLORS} from '../styles/themes';
 import {ImagerHanlde} from '../utils/ImageProvider';
 import DatePicker from 'react-native-date-picker';
-import {Dropdown} from 'react-native-element-dropdown';
+import InlineDropdown from './InlineDropdown';
 import {focusList, formList} from '../utils/staticData';
 
 const ReportFilterModel = ({
@@ -46,47 +46,13 @@ const ReportFilterModel = ({
   };
 
   const renderDropdown = (data, placeholder, value, field) => (
-    <Dropdown
-      search
-      searchPlaceholder="Search..."
-      inputSearchStyle={{height: 40, fontSize: 16, color: '#000'}}
-      style={[styles.dropdown, focusStates[field] && {borderColor: 'gray'}]}
-      placeholderStyle={styles.placeholderStyle}
-      selectedTextStyle={styles.selectedTextStyle}
-      data={data || []}
-      maxHeight={300}
-      labelField="name"
-      valueField={'_id'}
+    <InlineDropdown
+      data={data}
       placeholder={placeholder}
       value={value}
-      onFocus={() => setFocusStates(prev => ({...prev, [field]: true}))}
-      onBlur={() => setFocusStates(prev => ({...prev, [field]: false}))}
-      onChange={item =>
-        handleInputChange(field, {
-          Id: item?._id,
-          Name: item?.name,
-        })
+      onSelect={item =>
+        handleInputChange(field, {Id: item?._id, Name: item?.name})
       }
-      renderRightIcon={() => (
-        <Image
-          source={ImagerHanlde.caret_down}
-          resizeMode="contain"
-          style={styles.iconStyle}
-        />
-      )}
-      renderItem={item => {
-        return item ? (
-          <View style={styles.itemContainer}>
-            <Text
-              style={{
-                ...styles.itemText,
-                color: value === item?._id ? COLORS.Blue : COLORS.Black,
-              }}>
-              {item?.name || ''}
-            </Text>
-          </View>
-        ) : null;
-      }}
     />
   );
 

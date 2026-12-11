@@ -125,6 +125,7 @@ const EmployeeDashboardSection = ({authData, hierarchy, hierarchyLoading}) => {
     const params = {
       assignedAgent: selectedId,
       assignedAgentName: selected?.name || null,
+      headerTitle: null,
       ts: Date.now(),
       ...extra,
     };
@@ -217,6 +218,7 @@ const EmployeeDashboardSection = ({authData, hierarchy, hierarchyLoading}) => {
                 onPress={() =>
                   openLeads(ScreenIdentifiers.AllLeadsScreen, {
                     leadStatus: item?.leadStatus,
+                    headerTitle: item?.title || null,
                   })
                 }
                 style={styles.metricBox}>

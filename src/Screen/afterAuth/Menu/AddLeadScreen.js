@@ -331,11 +331,11 @@ const AddLeadScreen = ({user, authData, route}) => {
         </Pressable>
         {route.params?.screenType !== 'Update Details' && (
           <>
-        <Text style={{...styles.title, marginTop: 10}}>{'Description *'}</Text>
+        <Text style={{...styles.title, marginTop: 10}}>{'Description'}</Text>
         <TextInput
           secureTextEntry={false}
           keyboardType="default"
-          placeholder={'Enter Description *'}
+          placeholder={'Enter Description'}
           placeholderTextColor={COLORS.DarkGray}
           maxLength={1000}
           value={formState?.description || ''}
@@ -558,11 +558,6 @@ const AddLeadScreen = ({user, authData, route}) => {
       formState?.leadWonAmount === null
     ) {
       showToast('Please enter Won amount');
-    } else if (
-      route.params?.screenType !== 'Update Details' &&
-      formState.description === ''
-    ) {
-      showToast('Please enter the description.');
     } else if (route.params?.screenType === 'Update Details' && formState.comment === '') {
       showToast('Please enter valid comment.');
     } else if (route.params?.screenType === 'Update Details' && !formState?.status?.Id) {
