@@ -29,3 +29,27 @@
 }
 
 @end
+
+// UIScene lifecycle (required by iOS 26+/27). RCTAppDelegate creates the window in
+// didFinishLaunching; here we only attach it to the scene UIKit hands us.
+@interface SceneDelegate : UIResponder <UIWindowSceneDelegate>
+@property (nonatomic, strong) UIWindow *window;
+@end
+
+@implementation SceneDelegate
+
+- (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)connectionOptions
+{
+  if (![scene isKindOfClass:[UIWindowScene class]]) {
+    return;
+  }
+  UIWindowScene *windowScene = (UIWindowScene *)scene;
+  UIWindow *window = [UIApplication sharedApplication].delegate.window;
+  if (window) {
+    window.windowScene = windowScene;
+    self.window = window;
+    [window makeKeyAndVisible];
+  }
+}
+
+@end

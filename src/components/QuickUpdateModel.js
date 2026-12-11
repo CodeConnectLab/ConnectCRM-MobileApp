@@ -43,6 +43,14 @@ const QuickUpdateModel = ({
   const [formState, setFormState] = useState(formList);
   const [focusStates, setFocusStates] = useState(focusList);
   const [isLoading, setisLoading] = useState(false);
+  const [openDropdown, setOpenDropdown] = useState(null);
+  const [dropdownSearch, setDropdownSearch] = useState('');
+
+  useEffect(() => {
+    if (!isModalVisible) {
+      setOpenDropdown(null);
+    }
+  }, [isModalVisible]);
   const [isKeyboardVisible, setKeyboardVisible] = useState(false);
 
   useEffect(() => {
@@ -78,7 +86,7 @@ const QuickUpdateModel = ({
             : null,
         leadLostReason: {
           Id:
-            selectData?.leadStatus?.name === 'Lost'
+            selectData?.leadStatus?.lossStatus || selectData?.leadStatus?.name === 'Lost'
               ? selectData?.leadLostReasonId || null
               : null,
           Name: null,
@@ -86,8 +94,14 @@ const QuickUpdateModel = ({
         status: {
           Id: selectData?.leadStatus?._id || null,
           Name: selectData?.leadStatus?.name || null,
-          lossStatus: selectData?.leadStatus?.name === 'Lost' ? true : false,
-          wonStatus: selectData?.leadStatus?.name === 'Won' ? true : false,
+          lossStatus: !!(
+            selectData?.leadStatus?.lossStatus ||
+            selectData?.leadStatus?.name === 'Lost'
+          ),
+          wonStatus: !!(
+            selectData?.leadStatus?.wonStatus ||
+            selectData?.leadStatus?.name === 'Won'
+          ),
         },
       };
       setFormState(updatedFormList);
@@ -98,66 +112,92 @@ const QuickUpdateModel = ({
     setFormState(prev => ({...prev, [field]: value}));
   };
 
-  const renderDropdown = (data, placeholder, value, field) => (
-    <Dropdown
-      search
-      searchPlaceholder="Search..."
-      inputSearchStyle={{height: 40, fontSize: 16, color: '#000'}}
-      style={[styles.dropdown, focusStates[field] && {borderColor: 'gray'}]}
-      placeholderStyle={styles.placeholderStyle}
-      selectedTextStyle={styles.selectedTextStyle}
-      data={data || []}
-      maxHeight={300}
-      labelField={field === 'leadLostReason' ? 'reason' : 'name'}
-      valueField={field === 'country' ? 'isoCode' : '_id'}
-      placeholder={placeholder}
-      value={value}
-      onFocus={() => setFocusStates(prev => ({...prev, [field]: true}))}
-      onBlur={() => setFocusStates(prev => ({...prev, [field]: false}))}
-      onChange={item =>
-        handleInputChange(field, {
-          Id: item?._id
-            ? item?._id
-            : item?.isoCode
-            ? item?.isoCode
-            : item?.code,
-          Name: item?.name || item?.reason || '',
-          ...(field === 'status' && {
-            lossStatus: item?.name === 'Lost' ? true : false,
-            wonStatus: item?.name === 'Won' ? true : false,
-          }),
-        })
-      }
-      renderRightIcon={() => (
-        <Image
-          source={ImagerHanlde.caret_down}
-          resizeMode="contain"
-          style={styles.iconStyle}
-        />
-      )}
-      renderItem={item => {
-        return item ? (
-          <View style={styles.itemContainer}>
+  // Inline dropdown (no nested native Modal). react-native-element-dropdown opens its
+  // list in a second Modal; inside this bottom-sheet Modal that froze all touches on iOS.
+  const renderDropdown = (data, placeholder, value, field) => {
+    const labelField = field === 'leadLostReason' ? 'reason' : 'name';
+    const idOf = item =>
+      item?._id ? item?._id : item?.isoCode ? item?.isoCode : item?.code;
+    const selected = (data || []).find(i => idOf(i) === value);
+    const isOpen = openDropdown === field;
+    const q = dropdownSearch.trim().toLowerCase();
+    const items = (data || []).filter(
+      i => !q || String(i?.[labelField] || '').toLowerCase().includes(q),
+    );
+    return (
+      <View style={{flex: 1, minWidth: 0}}>
+        <Pressable
+          style={[styles.dropdown, {flex: 0, width: '100%'}, isOpen && {borderColor: 'gray'}]}
+          onPress={() => {
+            setDropdownSearch('');
+            setOpenDropdown(isOpen ? null : field);
+          }}>
+          <View
+            style={{
+              flex: 1,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}>
             <Text
-              style={{
-                ...styles.itemText,
-                color:
-                  value ===
-                  (item?._id
-                    ? item?._id
-                    : item?.isoCode
-                    ? item?.isoCode
-                    : item?.code)
-                    ? COLORS.Blue
-                    : COLORS.Black,
-              }}>
-              {item?.name || item?.reason || ''}
+              numberOfLines={1}
+              style={[
+                selected ? styles.selectedTextStyle : styles.placeholderStyle,
+                {flex: 1},
+              ]}>
+              {selected ? selected?.[labelField] : placeholder}
             </Text>
+            <Image
+              source={ImagerHanlde.caret_down}
+              resizeMode="contain"
+              style={styles.iconStyle}
+            />
           </View>
-        ) : null;
-      }}
-    />
-  );
+        </Pressable>
+        {isOpen && (
+          <View style={styles.inlineList}>
+            <TextInput
+              placeholder="Search..."
+              placeholderTextColor={COLORS.DarkGray}
+              value={dropdownSearch}
+              onChangeText={setDropdownSearch}
+              style={styles.inlineSearch}
+            />
+            <ScrollView
+              nestedScrollEnabled
+              keyboardShouldPersistTaps="handled"
+              style={{maxHeight: 220}}>
+              {items.map((item, idx) => (
+                <Pressable
+                  key={String(idOf(item) ?? idx)}
+                  style={styles.itemContainer}
+                  onPress={() => {
+                    handleInputChange(field, {
+                      Id: idOf(item),
+                      Name: item?.name || item?.reason || '',
+                      ...(field === 'status' && {
+                        lossStatus: !!(item?.lossStatus || item?.name === 'Lost'),
+                        wonStatus: !!(item?.wonStatus || item?.name === 'Won'),
+                      }),
+                    });
+                    setOpenDropdown(null);
+                    setDropdownSearch('');
+                  }}>
+                  <Text
+                    style={{
+                      ...styles.itemText,
+                      color: value === idOf(item) ? COLORS.Blue : COLORS.Black,
+                    }}>
+                    {item?.name || item?.reason || ''}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        )}
+      </View>
+    );
+  };
 
   const getTomorrowDate = () => {
     const tomorrow = new Date();
@@ -578,6 +618,22 @@ const styles = StyleSheet.create({
     lineHeight: 19.5,
   },
   boxDrop: {flexDirection: 'row', gap: 10, marginTop: 10},
+  inlineList: {
+    marginTop: 6,
+    backgroundColor: '#fff',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#DDD',
+    overflow: 'hidden',
+  },
+  inlineSearch: {
+    height: 40,
+    fontSize: 16,
+    color: '#000',
+    paddingHorizontal: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#EEE',
+  },
   Input: {
     fontSize: 16,
     paddingHorizontal: 8,

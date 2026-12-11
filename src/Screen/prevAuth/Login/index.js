@@ -101,6 +101,7 @@ const LoginScreen = ({ user, authData }) => {
             image: res?.data?.user?.profilePic || null,
             loginType: res?.data?.user?.role || null,
             bookingStatus: !!res?.data?.user?.bookingStatus,
+            isCompanyOwner: !!res?.data?.user?.isCompanyOwner,
             // userData: res?.data?.user?.company || null,
             bio: res?.data?.user?.bio || null,
             companyData: res?.data?.user?.company || null
