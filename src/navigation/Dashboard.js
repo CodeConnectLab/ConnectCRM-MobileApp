@@ -11,6 +11,7 @@ import {
   TouchableOpacity,
   PanResponder,
   Platform,
+  AppState,
 } from 'react-native';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import {connect} from 'react-redux';
@@ -28,6 +29,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {CallLogPermission} from '../utils/Permissions';
 import {ButtonContainer} from '../components/ButtonContainer';
 import UpdateModel from '../components/UpdateModel';
+import {flushPendingLeadTouches} from '../utils';
 
 const Tab = createBottomTabNavigator();
 const SCREEN_WIDTH = Dimensions.get('window').width;
@@ -71,7 +73,21 @@ const Dashboard = ({user, authData, apiData}) => {
         getSimType();
       }
     });
+    // Flush any offline lead touches on mount
+    if (authData?.sessionId) {
+      flushPendingLeadTouches(authData.sessionId);
+    }
   }, []);
+
+  // Flush pending lead touches when app comes to foreground
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', nextState => {
+      if (nextState === 'active' && authData?.sessionId) {
+        flushPendingLeadTouches(authData.sessionId);
+      }
+    });
+    return () => sub.remove();
+  }, [authData?.sessionId]);
 
   const getSimType = async () => {
     const simType = (await AsyncStorage.getItem('SimSlots')) || null;

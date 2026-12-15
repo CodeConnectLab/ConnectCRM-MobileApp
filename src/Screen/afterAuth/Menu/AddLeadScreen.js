@@ -623,7 +623,7 @@ const AddLeadScreen = ({user, authData, route}) => {
           setFormState(formList);
           setFocusStates(focusList);
         } else {
-          showToast('something went wrong.');
+          showToast(res?.message || 'something went wrong.');
         }
       });
     } else {
@@ -636,7 +636,7 @@ const AddLeadScreen = ({user, authData, route}) => {
           setFormState(formList);
           setFocusStates(focusList);
         } else {
-          showToast('something went wrong.');
+          showToast(res?.message || 'something went wrong.');
         }
       });
     }
@@ -751,6 +751,7 @@ const AddLeadScreen = ({user, authData, route}) => {
       <DateTimePickerModal
         isVisible={focusStates['datetime']}
         mode="datetime" // 'datetime' mode for selecting both date and time
+        minimumDate={new Date(new Date().setHours(0, 0, 0, 0))}
         // date={formState?.datetime ? new Date(formState.datetime) : new Date()}
         onConfirm={selectedDate => {
           setFocusStates(prev => ({...prev, ['datetime']: false}));

@@ -325,8 +325,12 @@ export const logLeadTouch = ({
   return nonce;
 };
 
-/** Flush any touches that failed to send while offline. Safe to call any time. */
+/** Flush any touches that failed to send while offline. Safe to call any time.
+ *  Uses an in-flight guard so concurrent calls don't double-send. */
+let _flushInFlight = false;
 export const flushPendingLeadTouches = async sessionId => {
+  if (_flushInFlight) return;
+  _flushInFlight = true;
   try {
     const raw = await AsyncStorage.getItem(LEAD_TOUCH_QUEUE_KEY);
     if (!raw) return;
@@ -344,5 +348,7 @@ export const flushPendingLeadTouches = async sessionId => {
     });
   } catch (_) {
     /* swallow */
+  } finally {
+    _flushInFlight = false;
   }
 };

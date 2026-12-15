@@ -225,7 +225,7 @@ const QuickUpdateModel = ({
           statusName: formState?.status?.Name,
         });
       } else {
-        showToast('something went wrong.');
+        showToast(res?.message || 'something went wrong.');
       }
     });
   };
@@ -510,6 +510,7 @@ const QuickUpdateModel = ({
         isVisible={focusStates['datetime']}
         mode="datetime" // 'datetime' mode for selecting both date and time
         date={formState?.datetime ? new Date(formState?.datetime) : new Date()}
+        minimumDate={new Date(new Date().setHours(0, 0, 0, 0))}
         themeVariant="light" // Or 'light' for a lighter theme
         onConfirm={selectedDate => {
           setFocusStates(prev => ({...prev, ['datetime']: false}));
