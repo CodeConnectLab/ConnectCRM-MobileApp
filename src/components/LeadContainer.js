@@ -27,6 +27,8 @@ import SkeletonLoader from './SkeletonLoader';
 import ReportFilterModel from './ReportFilterModel';
 import FloatingButton from './FloatingButton';
 import QuickUpdateModel from './QuickUpdateModel';
+import {showToast} from './showToast';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export const formList = {
   fullName: '',
@@ -66,6 +68,20 @@ export const LeadContainer = ({
   selectData = null,
 }) => {
   const navigation = useNavigation();
+
+  // Read user role for bulk action gating
+  const [userRole, setUserRole] = useState('');
+  useEffect(() => {
+    AsyncStorage.getItem('persist:root').then(raw => {
+      if (!raw) return;
+      try {
+        const root = JSON.parse(raw);
+        const user = JSON.parse(root?.userReducer || '{}');
+        setUserRole(user?.loginType || '');
+      } catch {}
+    });
+  }, []);
+  const isEmployee = userRole === 'Employee';
 
   const [refreshing, setRefreshing] = useState(false);
   const [isLoading, setisLoading] = useState(true);
@@ -210,6 +226,10 @@ export const LeadContainer = ({
   };
 
   const handleLongPress = id => {
+    if (isEmployee) {
+      showToast('Only Admin / Team Leader can do bulk actions.', 'Info', 'OK');
+      return;
+    }
     if (selectedItems.includes(id)) {
       setSelectedItems(selectedItems.filter(item => item !== id));
     } else {
@@ -721,6 +741,8 @@ export const LeadContainer = ({
             setSelectedItems([]);
             setFormState(formList);
             onRefresh();
+          } else {
+            showToast(res?.message || 'Bulk update failed.', 'Error', 'OK');
           }
         },
       );

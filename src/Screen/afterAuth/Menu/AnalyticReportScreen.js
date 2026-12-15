@@ -3,6 +3,7 @@
 /* eslint-disable react-native/no-inline-styles */
 import React, {useCallback, useEffect, useState} from 'react';
 import {connect} from 'react-redux';
+import {showToast} from '../../../components/showToast';
 import MainContainer from '../../../components/MainContainer';
 import {
   View,
@@ -106,6 +107,8 @@ const AnalyticReportScreen = ({user, authData}) => {
         } else {
           setLoadingNextData(false);
         }
+      } else if (res?.message) {
+        showToast(res.message, 'Error', 'OK');
       }
     });
   };
@@ -514,9 +517,13 @@ const AnalyticReportScreen = ({user, authData}) => {
         });
 
         const body = {
-          userId: '6746a4bf44deffdbb6a5ed0f',
-          startDate: new Date().toISOString().split('T')[0],
-          endDate: new Date().toISOString().split('T')[0],
+          userId: selectCallFilter?.Employee?.Id || user?.id,
+          startDate: selectCallFilter?.FormData
+            ? selectCallFilter?.FormData?.toISOString().split('T')[0]
+            : getFirstDateOfCurrentMonth(),
+          endDate: selectCallFilter?.ToData
+            ? selectCallFilter?.ToData?.toISOString().split('T')[0]
+            : new Date().toISOString().split('T')[0],
         };
         const APIURL =
           END_POINT.afterAuth.getCallList + `?page=${1}&limit=${DateLimit}`;
