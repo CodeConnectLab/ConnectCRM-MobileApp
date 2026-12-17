@@ -44,6 +44,10 @@ export const END_POINT = {
     // Lead-contact tracking — see leadTouch.service in backend.
     // POST: `lead/${leadId}/touch` records a Call/WhatsApp/Email tap.
     leadTouch: 'lead', // suffix `/${leadId}/touch` at call site
-    engagementReport: 'reports/engagement-per-day'
+    engagementReport: 'reports/engagement-per-day',
+    // Per-SIM Work/Personal config — PUT saves the logged-in user's own.
+    simConfig: 'sim-config',
+    // Call-recording upload (multipart 'file' + callHistoryId).
+    callRecording: 'call-history/recording'
   },
 };

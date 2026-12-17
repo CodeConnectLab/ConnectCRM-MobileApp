@@ -26,6 +26,8 @@ import DepartmentScreen from '../Screen/afterAuth/Settings/Department';
 import DepartmentDetails from '../Screen/afterAuth/Settings/Department/DepartmentDetails';
 import ProductService from '../Screen/afterAuth/Settings/ProductService';
 import CalendarScreen from '../Screen/afterAuth/Menu/CalendarScreen';
+import SimSettings from '../Screen/afterAuth/Settings/SimSettings';
+import CallTrackingSetup from '../Screen/afterAuth/CallTrackingSetup';
 
 export const ScreenIdentifiers = {
   SplashScreen: 'SplashScreen',
@@ -55,7 +57,9 @@ export const ScreenIdentifiers = {
   DepartmentScreen: 'DepartmentScreen',
   DepartmentDetails: 'DepartmentDetails',
   ProductService: 'ProductService',
-  CalendarScreen: 'CalendarScreen'
+  CalendarScreen: 'CalendarScreen',
+  SimSettings: 'SimSettings',
+  CallTrackingSetup: 'CallTrackingSetup'
 };
 
 export const Screens = {
@@ -86,5 +90,7 @@ export const Screens = {
   DepartmentScreen,
   DepartmentDetails,
   ProductService,
-  CalendarScreen
+  CalendarScreen,
+  SimSettings,
+  CallTrackingSetup
 };

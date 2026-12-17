@@ -48,7 +48,13 @@ export const requestAllPermissionsAtOnce = async () => {
       permissions.push(
         PermissionsAndroid.PERMISSIONS.READ_CALL_LOG
       );
-      
+
+      // Phone state: needed to detect SIMs (SubscriptionManager) for the
+      // per-SIM Work/Personal setting.
+      permissions.push(
+        PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE
+      );
+
       // Add location permission
       permissions.push(
         PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION
@@ -60,6 +66,13 @@ export const requestAllPermissionsAtOnce = async () => {
           PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS
         );
       }
+
+      // Storage access for reading OEM call-recording files.
+      permissions.push(
+        Platform.Version >= 33
+          ? PermissionsAndroid.PERMISSIONS.READ_MEDIA_AUDIO
+          : PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE
+      );
       
       // Request all permissions at once
       const results = await PermissionsAndroid.requestMultiple(permissions);
@@ -69,6 +82,7 @@ export const requestAllPermissionsAtOnce = async () => {
       // Return the results for each permission
       return {
         callLog: results[PermissionsAndroid.PERMISSIONS.READ_CALL_LOG] === PermissionsAndroid.RESULTS.GRANTED,
+        phoneState: results[PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE] === PermissionsAndroid.RESULTS.GRANTED,
         location: results[PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION] === PermissionsAndroid.RESULTS.GRANTED,
         notification: Platform.Version >= 33 
           ? results[PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS] === PermissionsAndroid.RESULTS.GRANTED 
@@ -81,6 +95,7 @@ export const requestAllPermissionsAtOnce = async () => {
       
       return {
         callLog: true, // iOS doesn't have call log permission
+        phoneState: true, // iOS doesn't have this permission
         location: true, // For iOS, location is handled via Info.plist
         notification: notificationGranted
       };
@@ -89,6 +104,7 @@ export const requestAllPermissionsAtOnce = async () => {
     console.error('Error requesting all permissions:', error);
     return {
       callLog: false,
+      phoneState: false,
       location: false,
       notification: false
     };
