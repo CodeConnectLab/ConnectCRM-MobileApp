@@ -163,6 +163,16 @@ const MainRoute = ({permissionsHandled = false, callLogPermissionGranted}) => {
           component={Screens.CalendarScreen}
           options={fadAnimation}
         />
+        <Stack.Screen
+          name={ScreenIdentifiers.SimSettings}
+          component={Screens.SimSettings}
+          options={fadAnimation}
+        />
+        <Stack.Screen
+          name={ScreenIdentifiers.CallTrackingSetup}
+          component={Screens.CallTrackingSetup}
+          options={fadAnimation}
+        />
       </Stack.Navigator>
     </NavigationContainer>
   );

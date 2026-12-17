@@ -27,6 +27,12 @@ const Settings = ({user, authData}) => {
       img: ImagerHanlde.meetingIcon,
       screen: ScreenIdentifiers.ProductService,
     },
+    {
+      id: 4,
+      title: 'SIM Settings',
+      img: ImagerHanlde.CallIcon.sim1_icon,
+      screen: ScreenIdentifiers.SimSettings,
+    },
     // {
     //   id: 4,
     //   title: 'Subscription',

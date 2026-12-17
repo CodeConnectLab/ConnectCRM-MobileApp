@@ -1,7 +1,12 @@
 package com.calllog
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
 import android.database.Cursor
 import android.provider.CallLog
+import android.telephony.SubscriptionInfo
+import android.telephony.SubscriptionManager
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
@@ -11,40 +16,76 @@ import com.facebook.react.bridge.WritableArray
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 class CallLogModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactContext) {
 
     override fun getName(): String {
         return "CallLogModule"
     }
+
+    private fun hasPhoneStatePermission(): Boolean {
+        return reactApplicationContext.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) ==
+            PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun activeSubscriptions(): List<SubscriptionInfo> {
+        if (!hasPhoneStatePermission()) return emptyList()
+        return try {
+            val subscriptionManager = reactApplicationContext
+                .getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE) as SubscriptionManager
+            subscriptionManager.activeSubscriptionInfoList ?: emptyList()
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    /**
+     * Match a call-log phone_account_id (the "subscription_id" column; OEMs
+     * store either the numeric subscription id or the SIM ICCID in it) to an
+     * active subscription.
+     */
+    private fun findSubscription(
+        phoneAccountId: String?,
+        subscriptions: List<SubscriptionInfo>
+    ): SubscriptionInfo? {
+        if (phoneAccountId.isNullOrEmpty()) return null
+        return subscriptions.find { info ->
+            phoneAccountId == info.subscriptionId.toString() ||
+                (!info.iccId.isNullOrEmpty() &&
+                    (phoneAccountId == info.iccId || phoneAccountId.endsWith(info.iccId)))
+        }
+    }
+
+    /**
+     * Active SIMs on the device. Returns an empty array when READ_PHONE_STATE
+     * has not been granted. iccId may be empty on Android 10+ without carrier
+     * privileges — JS should match by subscriptionId first.
+     */
+    @ReactMethod
+    fun getSimInfo(promise: Promise) {
+        val simArray: WritableArray = Arguments.createArray()
+        try {
+            for (info in activeSubscriptions()) {
+                val sim = Arguments.createMap()
+                sim.putInt("subscriptionId", info.subscriptionId)
+                sim.putInt("slotIndex", info.simSlotIndex)
+                sim.putString("carrierName", info.carrierName?.toString() ?: "")
+                sim.putString("displayName", info.displayName?.toString() ?: "")
+                sim.putString("iccId", info.iccId ?: "")
+                simArray.pushMap(sim)
+            }
+            promise.resolve(simArray)
+        } catch (e: Exception) {
+            promise.reject("SIM_INFO_ERROR", e)
+        }
+    }
+
     @ReactMethod
     fun getCallLogs(type: String, simSlot: String, limit: Int, promise: Promise) {
         val callLogsArray: WritableArray = Arguments.createArray()
 
         try {
-            val selection = when (type.uppercase(Locale.getDefault())) {
-                "INCOMING" -> "${CallLog.Calls.TYPE} = ${CallLog.Calls.INCOMING_TYPE}"
-                "OUTGOING" -> "${CallLog.Calls.TYPE} = ${CallLog.Calls.OUTGOING_TYPE}"
-                "MISSED" -> "${CallLog.Calls.TYPE} = ${CallLog.Calls.MISSED_TYPE}"
-                "REJECTED" -> "${CallLog.Calls.TYPE} = ${CallLog.Calls.REJECTED_TYPE}"
-                else -> null // For "ALL CALLS", no filter is applied
-            }
-
-//            val simSlotSelection = if (simSlot.isNotEmpty()) {
-//                val simSlotValue = if (simSlot == "SIM 1") "2" else if (simSlot == "SIM 2") "1" else null
-//                simSlotValue?.let { "subscription_id = '$it'" } // Adjust the mapping as needed
-//            } else {
-//                null
-//            }
-//
-//            // Combine the filters if both are present
-//            val finalSelection = when {
-//                selection != null && simSlotSelection != null -> "$selection AND $simSlotSelection"
-//                selection != null -> selection
-//                simSlotSelection != null -> simSlotSelection
-//                else -> null
-//            }
-
             val cursor: Cursor? = reactApplicationContext.contentResolver.query(
                 CallLog.Calls.CONTENT_URI,
                 null,
@@ -53,9 +94,16 @@ class CallLogModule(reactContext: ReactApplicationContext) : ReactContextBaseJav
                 CallLog.Calls.DATE + " DESC"
             )
 
+            val subscriptions = activeSubscriptions()
+
             cursor?.use {
-                val simSlotIndex = it.getColumnIndex("subscription_id") // Check if the column exists
-                val dateFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.getDefault()) // Define the desired date format (ISO 8601)
+                // CallLog.Calls.PHONE_ACCOUNT_ID is the column literally named
+                // "subscription_id"; its value format varies per OEM.
+                val phoneAccountIndex = it.getColumnIndex(CallLog.Calls.PHONE_ACCOUNT_ID)
+                // ISO 8601 in real UTC. The format has a literal 'Z', so the
+                // formatter must run in UTC or the value is mislabeled local time.
+                val dateFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.getDefault())
+                dateFormat.timeZone = TimeZone.getTimeZone("UTC")
                 val totalRecords = it.count // Total available records
                 val actualLimit = if (limit > totalRecords) totalRecords else limit // Adjust limit based on available records
 
@@ -79,17 +127,18 @@ class CallLogModule(reactContext: ReactApplicationContext) : ReactContextBaseJav
                     callLog.putString("dateTime", formattedDate)
                     callLog.putString("timestamp", it.getString(it.getColumnIndexOrThrow(CallLog.Calls.DATE)))
                     callLog.putInt("duration", it.getInt(it.getColumnIndexOrThrow(CallLog.Calls.DURATION)))
-                    val simType = if (simSlotIndex != -1) {
-                        val simSlot = it.getString(simSlotIndex) // Get the subscription_id as a string
-                        when (simSlot) {
-                            "1" -> "SIM 2" // Adjust these mappings based on observed values in your logs
-                            "2" -> "SIM 1"
-                            else -> "Unknown SIM"
-                        }
+
+                    val phoneAccountId = if (phoneAccountIndex != -1) it.getString(phoneAccountIndex) else null
+                    callLog.putString("phoneAccountId", phoneAccountId)
+
+                    val subscription = findSubscription(phoneAccountId, subscriptions)
+                    if (subscription != null) {
+                        callLog.putInt("subscriptionId", subscription.subscriptionId)
+                        callLog.putString("simSlot", "SIM ${subscription.simSlotIndex + 1}")
                     } else {
-                        "Unknown SIM" // Default value if subscription_id column is not present
+                        callLog.putNull("subscriptionId")
+                        callLog.putString("simSlot", "Unknown SIM")
                     }
-                    callLog.putString("simSlot", simType)
 
                     callLogsArray.pushMap(callLog)
                     count++

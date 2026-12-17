@@ -27,6 +27,7 @@ import { ScreenIdentifiers } from '../../../routes';
 import { dispatchAddUser } from '../../../redux/actionDispatchers/user-dispatchers';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LocalStorage, LocalStorage_Identifiers } from '../../../localStorage';
+import { setupBackgroundTask } from '../../../utils/callLogSync';
 //praful@yopmail.com
 //12345678
 const LoginScreen = ({ user, authData }) => {
@@ -104,12 +105,26 @@ const LoginScreen = ({ user, authData }) => {
           };
           dispatchAddUser(AddData);
 
+          // Start the call-log sync right away: previously it only started on
+          // the next cold start (SplashScreen mount).
+          if (Platform.OS === 'android') {
+            setupBackgroundTask().catch((error) =>
+              console.error('Failed to start call log sync after login:', error),
+            );
+          }
+
+          // First login on this install (Android): one-time call-tracking
+          // setup walkthrough before the dashboard.
+          const showSetup =
+            Platform.OS === 'android' && authData?.firstTime !== false;
           navigation.dispatch(
             CommonActions.reset({
               index: 0,
               routes: [
                 {
-                  name: ScreenIdentifiers.Dashboard,
+                  name: showSetup
+                    ? ScreenIdentifiers.CallTrackingSetup
+                    : ScreenIdentifiers.Dashboard,
                 },
               ],
             }),
