@@ -125,6 +125,14 @@ export function selectNewLogs(callLogs, storedLogs) {
   );
 }
 
+/**
+ * On a dual-SIM phone with no saved SIM settings, hold the sync entirely.
+ * Single SIM (or unknown — no READ_PHONE_STATE) keeps the old behaviour.
+ */
+export function shouldHoldSyncForSimConfig(simInfo, sims) {
+  return (simInfo || []).length > 1 && !(sims || []).length;
+}
+
 /** Only calls from the last SYNC_WINDOW_DAYS ever leave the phone (first install must not upload months of old history). */
 export const SYNC_WINDOW_DAYS = 7;
 
@@ -195,6 +203,21 @@ export const uploadCallLogs = async () => {
       return;
     }
 
+    // Privacy: on a dual-SIM phone, don't upload anything until the user has
+    // saved their SIM settings — otherwise the first sync (right after login)
+    // sends personal-SIM calls before they got a chance to mark the SIM.
+    const sims = await loadSimConfig();
+    let simInfo = [];
+    try {
+      simInfo = (await CallLogModule.getSimInfo?.()) || [];
+    } catch (error) {
+      simInfo = [];
+    }
+    if (shouldHoldSyncForSimConfig(simInfo, sims)) {
+      console.log('[callSync] dual SIM, no SIM settings yet — holding sync');
+      return;
+    }
+
     const callLogs = await CallLogModule.getCallLogs(
       'ALL CALLS',
       'simType',
@@ -211,7 +234,6 @@ export const uploadCallLogs = async () => {
       return;
     }
 
-    const sims = await loadSimConfig();
     const { uploadable, dropped } = annotateAndFilterLogs(newLogs, sims);
 
     if (uploadable.length === 0) {

@@ -17,7 +17,12 @@ jest.mock('react-native-compressor', () => ({
 jest.mock('../src/API', () => ({ API: { postFileUploadAPI: jest.fn() } }));
 
 import { matchRecordingToCall } from '../src/utils/recordingScanner';
-import { addToQueue, itemsFromSavedCalls } from '../src/utils/recordingUpload';
+import {
+  addToQueue,
+  itemsFromSavedCalls,
+  nextEligibleItem,
+  backoffMs,
+} from '../src/utils/recordingUpload';
 
 const CALL_START = 1_700_000_000_000;
 const call = {
@@ -73,6 +78,25 @@ describe('itemsFromSavedCalls', () => {
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({ callId: 'a', duration: 30, attempts: 0 });
     expect(items[0].timestamp).toBe(String(CALL_START));
+  });
+});
+
+describe('retry backoff (recordings appear on disk late)', () => {
+  it('skips items still waiting out their delay, picks the eligible one', () => {
+    const now = 100000;
+    const queue = [
+      { callId: 'a', nextAttemptAt: now + 5000 },
+      { callId: 'b', nextAttemptAt: now - 1 },
+      { callId: 'c' },
+    ];
+    expect(nextEligibleItem(queue, now).callId).toBe('b');
+    expect(nextEligibleItem([queue[0]], now)).toBeUndefined();
+  });
+
+  it('backoff grows with attempts and caps at the last step', () => {
+    expect(backoffMs(1)).toBe(30e3);
+    expect(backoffMs(2)).toBe(60e3);
+    expect(backoffMs(99)).toBe(30 * 60e3);
   });
 });
 

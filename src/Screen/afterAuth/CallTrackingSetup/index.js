@@ -98,9 +98,18 @@ const CallTrackingSetup = () => {
       }
       const ageMinutes = (Date.now() - Number(latest.timestamp)) / 60000;
       if (ageMinutes <= 10) {
+        // Include SIM details so SIM-mapping problems are visible right here.
+        const simBits = [
+          latest.simSlot,
+          latest.subscriptionId != null ? `id ${latest.subscriptionId}` : null,
+        ]
+          .filter(Boolean)
+          .join(', ');
         setTestResult({
           ok: true,
-          text: `Found your call to ${latest.phoneNumber || 'a number'} — tracking works!`,
+          text: `Found your call to ${latest.phoneNumber || 'a number'}${
+            simBits ? ` (${simBits})` : ''
+          } — tracking works!`,
         });
       } else {
         setTestResult({

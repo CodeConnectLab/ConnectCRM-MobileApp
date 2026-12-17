@@ -15,8 +15,23 @@ import { END_POINT } from '../API/UrlProvider';
 import { findRecordingForCall } from './recordingScanner';
 
 export const RECORDING_QUEUE_KEY = '@recording_upload_queue';
-const MAX_ATTEMPTS = 5;
+const MAX_ATTEMPTS = 6;
 const MAX_QUEUE_SIZE = 50;
+
+// Spaced retries: OEM dialers write the recording file a little (sometimes
+// minutes) after the call ends, so quick back-to-back retries always miss it.
+const BACKOFF_MS = [30e3, 60e3, 2 * 60e3, 5 * 60e3, 15 * 60e3, 30 * 60e3];
+
+export function backoffMs(attempts) {
+  return BACKOFF_MS[Math.min(attempts - 1, BACKOFF_MS.length - 1)];
+}
+
+/** First queue item whose retry delay has elapsed. Pure (unit-tested). */
+export function nextEligibleItem(queue, now = Date.now()) {
+  return (queue || []).find(
+    (item) => !item?.nextAttemptAt || item.nextAttemptAt <= now,
+  );
+}
 
 /**
  * Add new queue items, skipping callIds already queued. Pure (unit-tested).
@@ -112,16 +127,24 @@ export async function processRecordingQueue() {
       return;
     }
 
-    const [item, ...rest] = queue;
+    const item = nextEligibleItem(queue);
+    if (!item) {
+      return; // everything is waiting out its retry delay
+    }
+    const rest = queue.filter((queued) => queued.callId !== item.callId);
     let done = false;
     try {
       const file = await findRecordingForCall(item);
       if (file) {
+        console.log('[recording] found file for', item.callId, file.path);
         const compressedPath = await compressRecording(file.path);
         done = await uploadRecording(item, compressedPath, sessionId);
+        console.log('[recording] upload', item.callId, done ? 'OK' : 'FAILED');
+      } else {
+        console.log('[recording] no file yet for', item.callId, 'attempt', (item.attempts || 0) + 1);
       }
     } catch (error) {
-      console.log('Recording upload attempt failed:', error?.message);
+      console.log('[recording] attempt failed:', item.callId, error?.message);
     }
 
     if (done) {
@@ -130,9 +153,15 @@ export async function processRecordingQueue() {
       const attempts = (item.attempts || 0) + 1;
       // Give up quietly after MAX_ATTEMPTS (no recording on this device /
       // recording off) — the call row itself is already saved.
-      const nextQueue =
-        attempts >= MAX_ATTEMPTS ? rest : [...rest, { ...item, attempts }];
-      await saveQueue(nextQueue);
+      if (attempts >= MAX_ATTEMPTS) {
+        console.log('[recording] giving up on', item.callId, 'after', attempts, 'attempts');
+        await saveQueue(rest);
+      } else {
+        await saveQueue([
+          ...rest,
+          { ...item, attempts, nextAttemptAt: Date.now() + backoffMs(attempts) },
+        ]);
+      }
     }
   } finally {
     processingInFlight = false;
