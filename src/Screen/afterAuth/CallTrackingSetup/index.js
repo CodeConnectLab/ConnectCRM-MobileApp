@@ -51,6 +51,7 @@ const CallTrackingSetup = () => {
   const [permissionsOk, setPermissionsOk] = useState(false);
   const [isDualSim, setIsDualSim] = useState(false);
   const [testResult, setTestResult] = useState(null);
+  const [googleDialer, setGoogleDialer] = useState(false);
   const brand = DeviceInfo.getBrand();
 
   const checkPermissions = async () => {
@@ -74,6 +75,16 @@ const CallTrackingSetup = () => {
 
   useEffect(() => {
     checkPermissions();
+    // Google Dialer keeps recordings private — no app can upload them.
+    (async () => {
+      try {
+        const dialer = await CallLogModule?.getDefaultDialer?.();
+        setGoogleDialer(dialer === 'com.google.android.dialer');
+      } catch (error) {
+        setGoogleDialer(false);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleGrantPermissions = async () => {
@@ -178,11 +189,21 @@ const CallTrackingSetup = () => {
 
         <View style={styles.card}>
           <Text style={styles.stepTitle}>{isDualSim ? '3️⃣' : '2️⃣'} Turn on call recording</Text>
-          <Text style={styles.stepText}>{recordingInstructionsForBrand(brand)}</Text>
-          <Text style={styles.stepHint}>
-            Also turn OFF Wi-Fi calling (phone Settings → Connections) — calls
-            made over Wi-Fi cannot be recorded.
-          </Text>
+          {googleDialer ? (
+            <Text style={styles.stepText}>
+              This phone uses the Google Phone app, which keeps call recordings
+              private — no app can upload them to the CRM. Your calls are still
+              tracked and counted normally; only the audio stays on this phone.
+            </Text>
+          ) : (
+            <>
+              <Text style={styles.stepText}>{recordingInstructionsForBrand(brand)}</Text>
+              <Text style={styles.stepHint}>
+                Also turn OFF Wi-Fi calling (phone Settings → Connections) — calls
+                made over Wi-Fi cannot be recorded.
+              </Text>
+            </>
+          )}
         </View>
 
         <View style={styles.card}>

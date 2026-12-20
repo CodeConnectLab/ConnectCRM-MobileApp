@@ -58,6 +58,22 @@ class CallLogModule(reactContext: ReactApplicationContext) : ReactContextBaseJav
     }
 
     /**
+     * Default dialer package. Google Dialer keeps call recordings in private
+     * storage no other app can read, so JS warns the user instead of
+     * promising recording upload on such devices.
+     */
+    @ReactMethod
+    fun getDefaultDialer(promise: Promise) {
+        try {
+            val telecom = reactApplicationContext.getSystemService(Context.TELECOM_SERVICE)
+                    as android.telecom.TelecomManager
+            promise.resolve(telecom.defaultDialerPackage)
+        } catch (e: Exception) {
+            promise.resolve(null)
+        }
+    }
+
+    /**
      * Active SIMs on the device. Returns an empty array when READ_PHONE_STATE
      * has not been granted. iccId may be empty on Android 10+ without carrier
      * privileges — JS should match by subscriptionId first.
