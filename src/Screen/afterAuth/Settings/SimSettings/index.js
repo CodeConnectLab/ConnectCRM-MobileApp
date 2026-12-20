@@ -23,6 +23,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { connect } from 'react-redux';
+import { useNavigation } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import MainContainer from '../../../../components/MainContainer';
 import { COLORS } from '../../../../styles/themes';
@@ -79,6 +80,7 @@ async function detectSims() {
 }
 
 const SimSettings = ({ authData }) => {
+  const navigation = useNavigation();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [sims, setSims] = useState([]);
@@ -122,33 +124,34 @@ const SimSettings = ({ authData }) => {
     setSaving(true);
     try {
       await AsyncStorage.setItem(SIM_CONFIG_KEY, JSON.stringify({ sims }));
-      API.putAuthAPI(
-        JSON.stringify({
-          sims: sims.map(({ subscriptionId, slotIndex, carrierName, label, usage }) => ({
-            subscriptionId,
-            slotIndex,
-            carrierName,
-            label,
-            usage,
-          })),
-        }),
-        END_POINT.afterAuth.simConfig,
-        authData?.sessionId,
-        null,
-        (res) => {
-          setSaving(false);
-          if (res?.status) {
-            showToast('SIM settings saved.', 'Saved', 'OK');
-          } else {
-            // Local filter is already active; server copy will sync next save.
-            showToast(res?.message || 'Saved on phone. Could not reach server.', 'Saved', 'OK');
-          }
-        },
-      );
     } catch (error) {
       setSaving(false);
       showToast('Could not save SIM settings.');
+      return;
     }
+    // The sync filter reads the on-phone copy; the server copy is only a
+    // backup mirror, so don't make the user wait for the network.
+    API.putAuthAPI(
+      JSON.stringify({
+        sims: sims.map(({ subscriptionId, slotIndex, carrierName, label, usage }) => ({
+          subscriptionId,
+          slotIndex,
+          carrierName,
+          label,
+          usage,
+        })),
+      }),
+      END_POINT.afterAuth.simConfig,
+      authData?.sessionId,
+      null,
+      (res) => {
+        if (!res?.status) {
+          console.log('[simConfig] server mirror failed:', res?.message);
+        }
+      },
+    );
+    showToast('SIM settings saved.', 'Saved', 'OK');
+    navigation.goBack();
   };
 
   const renderBody = () => {
