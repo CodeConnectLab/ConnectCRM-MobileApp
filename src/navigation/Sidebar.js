@@ -122,6 +122,20 @@ const Sidebar = ({ user, onClose, onUpdate, refreshing = false, onRefresh, navig
                 },
                 {
                     id: 4,
+                    title: "SIM Settings",
+                    icon: ImagerHanlde.CallIcon.sim1_icon,
+                    ScreenName: ScreenIdentifiers.SimSettings,
+                    type: "Menu"
+                },
+                {
+                    id: 5,
+                    title: "How to send recordings",
+                    icon: ImagerHanlde.MenuNav.call,
+                    ScreenName: ScreenIdentifiers.RecordingGuide,
+                    type: "Menu"
+                },
+                {
+                    id: 6,
                     title: "Logout",
                     icon: ImagerHanlde.MenuNav.exit,
                     ScreenName: ScreenIdentifiers.LogoutScreen,
