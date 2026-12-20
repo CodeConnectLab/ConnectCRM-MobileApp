@@ -223,6 +223,11 @@ const MainRoute = ({permissionsHandled = false, callLogPermissionGranted}) => {
           component={Screens.AttachRecording}
           options={fadAnimation}
         />
+        <Stack.Screen
+          name={ScreenIdentifiers.RecordingGuide}
+          component={Screens.RecordingGuide}
+          options={fadAnimation}
+        />
       </Stack.Navigator>
     </NavigationContainer>
   );

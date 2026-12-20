@@ -41,6 +41,12 @@ const Settings = ({user, authData}) => {
     // },
     {
       id: 5,
+      title: 'How to send recordings',
+      img: ImagerHanlde.MenuNav.call,
+      screen: ScreenIdentifiers.RecordingGuide,
+    },
+    {
+      id: 6,
       title: 'Logout',
       img: ImagerHanlde.MenuNav.exit,
       screen: ScreenIdentifiers.LogoutScreen,

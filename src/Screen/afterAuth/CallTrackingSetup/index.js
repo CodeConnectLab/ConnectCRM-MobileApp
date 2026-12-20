@@ -190,13 +190,20 @@ const CallTrackingSetup = () => {
         <View style={styles.card}>
           <Text style={styles.stepTitle}>{isDualSim ? '3️⃣' : '2️⃣'} Turn on call recording</Text>
           {googleDialer ? (
-            <Text style={styles.stepText}>
-              This phone uses the Google Phone app, which keeps call recordings
-              private — they cannot upload automatically. To send one to the
-              CRM: open the Phone app → the call → Listen to recording → Share
-              → ConnectCRM. It attaches to the lead automatically. Your calls
-              are tracked and counted normally either way.
-            </Text>
+            <>
+              <Text style={styles.stepText}>
+                This phone uses the Google Phone app, which keeps call
+                recordings private — they cannot upload automatically. To send
+                one to the CRM: open the Phone app → the call → Listen to
+                recording → Share → ConnectCRM. Your calls are tracked and
+                counted normally either way.
+              </Text>
+              <Pressable
+                style={styles.actionButton}
+                onPress={() => navigation.navigate(ScreenIdentifiers.RecordingGuide)}>
+                <Text style={styles.actionButtonText}>See step-by-step guide</Text>
+              </Pressable>
+            </>
           ) : (
             <>
               <Text style={styles.stepText}>{recordingInstructionsForBrand(brand)}</Text>
