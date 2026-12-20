@@ -1,5 +1,7 @@
 /* eslint-disable no-unused-vars */
 import React, {useEffect, useState} from 'react';
+import {AppState, NativeModules, Platform} from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {createStackNavigator} from '@react-navigation/stack';
 import {NavigationContainer} from '@react-navigation/native';
 import {navigationRef} from './RootNavigation';
@@ -12,6 +14,40 @@ import {
 } from './AnimationUtils';
 
 const Stack = createStackNavigator();
+
+/**
+ * Picks up audio shared into the app ("Share to ConnectCRM") and routes it to
+ * the AttachRecording screen. Runs when navigation is ready (cold-start share)
+ * and whenever the app comes back to the foreground (share while running).
+ * Ignored when nobody is logged in.
+ */
+const navigateToAttachRecording = (shared, tries = 0) => {
+  const current = navigationRef.current?.getCurrentRoute?.()?.name;
+  // On cold start SplashScreen resets the stack a few seconds in, which would
+  // wipe this screen — wait until the splash has routed somewhere else.
+  if (!current || current === ScreenIdentifiers.SplashScreen) {
+    if (tries < 20) {
+      setTimeout(() => navigateToAttachRecording(shared, tries + 1), 1000);
+    }
+    return;
+  }
+  navigationRef.current?.navigate(ScreenIdentifiers.AttachRecording, shared);
+};
+
+const consumePendingSharedRecording = async () => {
+  if (Platform.OS !== 'android') {return;}
+  const {CallLogModule} = NativeModules;
+  if (!CallLogModule?.getPendingSharedRecording) {return;}
+  try {
+    const shared = await CallLogModule.getPendingSharedRecording();
+    if (!shared?.path) {return;}
+    const sessionId = JSON.parse((await AsyncStorage.getItem('sessionId')) || 'null');
+    if (!sessionId) {return;}
+    navigateToAttachRecording(shared);
+  } catch (error) {
+    console.log('[recording] shared pickup failed:', error?.message);
+  }
+};
 
 const SplashScreenWrapper = ({
   permissionsHandled,
@@ -28,8 +64,17 @@ const SplashScreenWrapper = ({
 };
 
 const MainRoute = ({permissionsHandled = false, callLogPermissionGranted}) => {
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        consumePendingSharedRecording();
+      }
+    });
+    return () => subscription.remove();
+  }, []);
+
   return (
-    <NavigationContainer ref={navigationRef}>
+    <NavigationContainer ref={navigationRef} onReady={consumePendingSharedRecording}>
       <Stack.Navigator initialRouteName={ScreenIdentifiers.SplashScreen}>
         <Stack.Screen
           name={ScreenIdentifiers.SplashScreen}
@@ -171,6 +216,11 @@ const MainRoute = ({permissionsHandled = false, callLogPermissionGranted}) => {
         <Stack.Screen
           name={ScreenIdentifiers.CallTrackingSetup}
           component={Screens.CallTrackingSetup}
+          options={fadAnimation}
+        />
+        <Stack.Screen
+          name={ScreenIdentifiers.AttachRecording}
+          component={Screens.AttachRecording}
           options={fadAnimation}
         />
       </Stack.Navigator>

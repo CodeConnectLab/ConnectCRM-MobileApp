@@ -9,14 +9,17 @@
  */
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import ReactNativeBlobUtil from 'react-native-blob-util';
 import { Audio } from 'react-native-compressor';
 import { API } from '../API';
 import { END_POINT } from '../API/UrlProvider';
 import { findRecordingForCall } from './recordingScanner';
 
 export const RECORDING_QUEUE_KEY = '@recording_upload_queue';
+export const RECENT_LINKED_CALLS_KEY = '@recent_linked_calls';
 const MAX_ATTEMPTS = 6;
 const MAX_QUEUE_SIZE = 50;
+const MAX_RECENT_LINKED_CALLS = 30;
 
 // Spaced retries: OEM dialers write the recording file a little (sometimes
 // minutes) after the call ends, so quick back-to-back retries always miss it.
@@ -70,6 +73,26 @@ async function saveQueue(queue) {
   await AsyncStorage.setItem(RECORDING_QUEUE_KEY, JSON.stringify(queue));
 }
 
+/**
+ * Merge new linked calls into the recent list: dedupe by callId, newest
+ * first, capped. These are the candidates the "Share to ConnectCRM" screen
+ * offers. Pure (unit-tested).
+ */
+export function mergeRecentLinkedCalls(existing, items, maxSize = MAX_RECENT_LINKED_CALLS) {
+  const incoming = new Set((items || []).map((item) => item.callId));
+  return [...(items || []), ...(existing || []).filter((call) => !incoming.has(call.callId))]
+    .sort((a, b) => Number(b.timestamp) - Number(a.timestamp))
+    .slice(0, maxSize);
+}
+
+export async function loadRecentLinkedCalls() {
+  try {
+    return JSON.parse(await AsyncStorage.getItem(RECENT_LINKED_CALLS_KEY)) || [];
+  } catch (error) {
+    return [];
+  }
+}
+
 export async function enqueueRecordingsForCalls(savedCalls) {
   const items = itemsFromSavedCalls(savedCalls);
   if (items.length === 0) {
@@ -77,6 +100,55 @@ export async function enqueueRecordingsForCalls(savedCalls) {
   }
   const queue = await loadQueue();
   await saveQueue(addToQueue(queue, items));
+  const recent = await loadRecentLinkedCalls();
+  await AsyncStorage.setItem(
+    RECENT_LINKED_CALLS_KEY,
+    JSON.stringify(mergeRecentLinkedCalls(recent, items)),
+  );
+}
+
+/**
+ * Candidate whose call time is closest to the shared file's mtime; the most
+ * recent call when no mtime is known. Pure (unit-tested).
+ */
+export function pickBestCandidate(calls, lastModified) {
+  const sorted = [...(calls || [])].sort((a, b) => Number(b.timestamp) - Number(a.timestamp));
+  if (sorted.length === 0) {
+    return null;
+  }
+  if (!lastModified) {
+    return sorted[0];
+  }
+  return sorted.reduce((best, call) =>
+    Math.abs(Number(call.timestamp) - lastModified) <
+    Math.abs(Number(best.timestamp) - lastModified)
+      ? call
+      : best,
+  );
+}
+
+/**
+ * Queue a user-shared recording file for a call, replacing any scanner item
+ * for the same call (the shared file is definitive). Pure (unit-tested).
+ */
+export function addSharedToQueue(queue, call, filePath, maxSize = MAX_QUEUE_SIZE) {
+  const rest = (queue || []).filter((queued) => queued.callId !== call.callId);
+  return [
+    ...rest,
+    {
+      callId: call.callId,
+      phoneNumber: call.phoneNumber || '',
+      timestamp: String(call.timestamp),
+      duration: Number(call.duration) || 0,
+      attempts: 0,
+      filePath,
+    },
+  ].slice(-maxSize);
+}
+
+export async function enqueueSharedRecording(call, filePath) {
+  const queue = await loadQueue();
+  await saveQueue(addSharedToQueue(queue, call, filePath));
 }
 
 /** Compress to low-bitrate AAC; falls back to the original on failure. */
@@ -134,7 +206,8 @@ export async function processRecordingQueue() {
     const rest = queue.filter((queued) => queued.callId !== item.callId);
     let done = false;
     try {
-      const file = await findRecordingForCall(item);
+      // A user-shared file (Share to ConnectCRM) skips the OEM folder scan.
+      const file = item.filePath ? { path: item.filePath } : await findRecordingForCall(item);
       if (file) {
         console.log('[recording] found file for', item.callId, file.path);
         const compressedPath = await compressRecording(file.path);
@@ -147,6 +220,7 @@ export async function processRecordingQueue() {
       console.log('[recording] attempt failed:', item.callId, error?.message);
     }
 
+    let leavingQueue = done;
     if (done) {
       await saveQueue(rest);
     } else {
@@ -156,11 +230,20 @@ export async function processRecordingQueue() {
       if (attempts >= MAX_ATTEMPTS) {
         console.log('[recording] giving up on', item.callId, 'after', attempts, 'attempts');
         await saveQueue(rest);
+        leavingQueue = true;
       } else {
         await saveQueue([
           ...rest,
           { ...item, attempts, nextAttemptAt: Date.now() + backoffMs(attempts) },
         ]);
+      }
+    }
+    // Shared files live in app cache only until the upload is settled.
+    if (leavingQueue && item.filePath) {
+      try {
+        await ReactNativeBlobUtil.fs.unlink(item.filePath);
+      } catch (error) {
+        // best effort
       }
     }
   } finally {

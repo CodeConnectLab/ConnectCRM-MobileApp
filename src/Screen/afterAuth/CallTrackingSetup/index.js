@@ -192,8 +192,10 @@ const CallTrackingSetup = () => {
           {googleDialer ? (
             <Text style={styles.stepText}>
               This phone uses the Google Phone app, which keeps call recordings
-              private — no app can upload them to the CRM. Your calls are still
-              tracked and counted normally; only the audio stays on this phone.
+              private — they cannot upload automatically. To send one to the
+              CRM: open the Phone app → the call → Listen to recording → Share
+              → ConnectCRM. It attaches to the lead automatically. Your calls
+              are tracked and counted normally either way.
             </Text>
           ) : (
             <>
