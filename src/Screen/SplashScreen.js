@@ -15,6 +15,7 @@ import {
   setupBackgroundTask,
   shouldStartCallLogBackgroundSync,
 } from '../utils/callLogSync';
+import { sendAppHeartbeat } from '../utils/appHeartbeat';
 
 const SplashScreen = ({
   authData,
@@ -42,6 +43,11 @@ const SplashScreen = ({
       console.log('SplashScreen unmounting');
     };
   }, [permissionsHandled, callLogPermissionGranted]);
+
+  // Device/installed-active check-in; throttled to once per 12h inside.
+  useEffect(() => {
+    sendAppHeartbeat(sessionId);
+  }, [sessionId]);
 
   // Effect to handle navigation after everything is ready
   useEffect(() => {
