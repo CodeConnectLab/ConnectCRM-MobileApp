@@ -1,10 +1,11 @@
 import { View, StyleSheet, Dimensions, Text, ScrollView, RefreshControl, Image, Pressable } from "react-native"
 import { COLORS } from '../styles/themes';
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ImagerHanlde } from "../utils/ImageProvider";
 import { ScreenIdentifiers } from "../routes";
 import { navigate } from "../routes/RootNavigation";
 import { VersionView } from "../utils";
+import { isGoogleDialer } from "../utils/dialer";
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
 
@@ -145,6 +146,11 @@ const Sidebar = ({ user, onClose, onUpdate, refreshing = false, onRefresh, navig
         },
     ];
     const [menuData, setMenuData] = useState(MenuList);
+    const [googleDialer, setGoogleDialer] = useState(false);
+
+    useEffect(() => {
+        isGoogleDialer().then(setGoogleDialer);
+    }, []);
 
     const userProfile = () => {
         return (
@@ -261,6 +267,10 @@ const Sidebar = ({ user, onClose, onUpdate, refreshing = false, onRefresh, navig
                     .filter(subItem => {
                         // Hide Product & Service menu when user is not Super Admin
                         if (subItem.title === "Product & Service" && user?.loginType !== 'Super Admin') {
+                            return false;
+                        }
+                        // Manual share guide only matters on Google-Dialer phones.
+                        if (subItem.title === "How to send recordings" && !googleDialer) {
                             return false;
                         }
                         return true;

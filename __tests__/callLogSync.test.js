@@ -46,10 +46,10 @@ describe('usageForLog', () => {
     expect(usageForLog({ phoneAccountId: '000044445555666' }, SIMS)).toBe('PERSONAL');
   });
 
-  it('defaults to WORK with no config, no match, or unknown SIM', () => {
-    expect(usageForLog({ subscriptionId: 9 }, SIMS)).toBe('WORK');
-    expect(usageForLog({ subscriptionId: 1 }, [])).toBe('WORK');
-    expect(usageForLog({ phoneAccountId: null, subscriptionId: null }, SIMS)).toBe('WORK');
+  it('defaults to BOTH (privacy-first: only lead calls stored) with no config, no match, or unknown SIM', () => {
+    expect(usageForLog({ subscriptionId: 9 }, SIMS)).toBe('BOTH');
+    expect(usageForLog({ subscriptionId: 1 }, [])).toBe('BOTH');
+    expect(usageForLog({ phoneAccountId: null, subscriptionId: null }, SIMS)).toBe('BOTH');
   });
 });
 
@@ -93,10 +93,11 @@ describe('annotateAndFilterLogs', () => {
     expect(dropped).toHaveLength(1);
   });
 
-  it('old behavior without any config: everything uploads as WORK', () => {
+  it('without any config everything uploads as BOTH (server keeps lead calls only)', () => {
     const { uploadable, dropped } = annotateAndFilterLogs(logs, []);
     expect(uploadable).toHaveLength(2);
     expect(dropped).toHaveLength(0);
+    expect(uploadable.every((log) => log.simUsage === 'BOTH')).toBe(true);
   });
 });
 

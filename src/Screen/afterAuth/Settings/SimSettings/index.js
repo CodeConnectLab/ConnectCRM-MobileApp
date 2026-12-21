@@ -1,11 +1,13 @@
 /**
  * Per-SIM Work/Personal settings.
  *
- * - Single-SIM (or no READ_PHONE_STATE): no choices — the SIM is used as the
- *   Work SIM and the screen just says so.
+ * - Single-SIM: Work or Work + Personal (default) — Block/Personal on your
+ *   only SIM would just turn tracking off, so those aren't offered.
  * - Dual-SIM: each SIM can be Work / Work + Personal / Personal / Block.
  *   PERSONAL and BLOCKED calls never leave the phone; BOTH calls are stored
  *   by the server only when they match a lead (see callLogSync.js).
+ * - Default everywhere is BOTH (Work + Personal): privacy-first, only
+ *   lead-matched calls reach the company.
  *
  * Saved to AsyncStorage ('simConfig') for the sync filter, and mirrored to the
  * backend (PUT sim-config) so the config survives reinstalls.
@@ -105,7 +107,7 @@ const SimSettings = ({ authData }) => {
           carrierName: sim.carrierName || sim.displayName || `SIM ${sim.slotIndex + 1}`,
           iccId: sim.iccId || '',
           label: `SIM ${sim.slotIndex + 1}`,
-          usage: savedUsage.get(String(sim.subscriptionId)) || 'WORK',
+          usage: savedUsage.get(String(sim.subscriptionId)) || 'BOTH',
         })),
       );
       setLoading(false);
@@ -159,29 +161,33 @@ const SimSettings = ({ authData }) => {
       return <ActivityIndicator size="large" color={COLORS.Black} style={styles.loader} />;
     }
 
-    if (sims.length <= 1) {
+    if (sims.length === 0) {
       return (
         <View style={styles.card}>
-          <Text style={styles.simTitle}>
-            {sims.length === 1 ? sims[0].carrierName : 'No SIM detected'}
-          </Text>
+          <Text style={styles.simTitle}>No SIM detected</Text>
           <Text style={styles.infoText}>
-            {sims.length === 1
-              ? 'You have one SIM — it is used as your Work SIM. Calls from it sync to CRM and count in your performance.'
-              : 'SIM details are not available. Calls will sync as Work SIM calls.'}
+            SIM details are not available. Only calls that match your CRM
+            leads will be saved.
           </Text>
         </View>
       );
     }
+
+    // On a single-SIM phone, Personal/Block would just switch tracking off —
+    // offer only the two meaningful choices.
+    const options =
+      sims.length === 1
+        ? USAGE_OPTIONS.filter((option) => option.value === 'WORK' || option.value === 'BOTH')
+        : USAGE_OPTIONS;
 
     return (
       <>
         <View style={styles.banner}>
           <Text style={styles.bannerTitle}>Your work deserves credit</Text>
           <Text style={styles.bannerText}>
-            Every Work SIM call counts in your performance. Keep the SIM you
-            call customers from as Work — otherwise your calls won't show in
-            your reports.
+            {sims.length === 1
+              ? 'By default only calls with your CRM leads are saved — your personal calls never reach the company. If this is a company phone, pick Work so every call counts in your performance.'
+              : "Every Work SIM call counts in your performance. Keep the SIM you call customers from as Work — otherwise your calls won't show in your reports."}
           </Text>
         </View>
 
@@ -190,7 +196,7 @@ const SimSettings = ({ authData }) => {
             <Text style={styles.simTitle}>
               {sim.label} — {sim.carrierName}
             </Text>
-            {USAGE_OPTIONS.map((option) => {
+            {options.map((option) => {
               const selected = sim.usage === option.value;
               return (
                 <Pressable

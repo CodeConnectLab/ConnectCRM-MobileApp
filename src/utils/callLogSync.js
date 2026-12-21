@@ -72,8 +72,11 @@ export function isCallLogPermissionError(error) {
  * → WORK, so no data is ever silently lost.
  */
 export function usageForLog(log, sims) {
+  // Privacy-first default: with no saved SIM config (single-SIM phones, or an
+  // unmatched SIM) calls sync as BOTH — the server then stores only the calls
+  // that match a CRM lead, so personal calls never reach the company.
   if (!Array.isArray(sims) || sims.length === 0) {
-    return 'WORK';
+    return 'BOTH';
   }
   const match = sims.find((sim) => {
     if (
@@ -92,7 +95,7 @@ export function usageForLog(log, sims) {
     }
     return false;
   });
-  return match?.usage || 'WORK';
+  return match?.usage || 'BOTH';
 }
 
 /**

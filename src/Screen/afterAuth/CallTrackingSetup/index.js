@@ -172,23 +172,24 @@ const CallTrackingSetup = () => {
           )}
         </View>
 
-        {isDualSim && (
-          <View style={styles.card}>
-            <Text style={styles.stepTitle}>2️⃣ Set up your SIMs</Text>
-            <Text style={styles.stepText}>
-              Tell us which SIM you use for work. Personal SIM calls never
-              leave your phone.
-            </Text>
-            <Pressable
-              style={styles.actionButton}
-              onPress={() => navigation.navigate(ScreenIdentifiers.SimSettings)}>
-              <Text style={styles.actionButtonText}>Open SIM settings</Text>
-            </Pressable>
-          </View>
-        )}
+        <View style={styles.card}>
+          <Text style={styles.stepTitle}>
+            2️⃣ {isDualSim ? 'Set up your SIMs' : 'Choose how your SIM is used'}
+          </Text>
+          <Text style={styles.stepText}>
+            {isDualSim
+              ? 'Tell us which SIM you use for work. Personal SIM calls never leave your phone.'
+              : 'By default only calls with your CRM leads are saved — personal calls never reach the company. Using a company phone? Pick Work so every call counts.'}
+          </Text>
+          <Pressable
+            style={styles.actionButton}
+            onPress={() => navigation.navigate(ScreenIdentifiers.SimSettings)}>
+            <Text style={styles.actionButtonText}>Open SIM settings</Text>
+          </Pressable>
+        </View>
 
         <View style={styles.card}>
-          <Text style={styles.stepTitle}>{isDualSim ? '3️⃣' : '2️⃣'} Turn on call recording</Text>
+          <Text style={styles.stepTitle}>3️⃣ Turn on call recording</Text>
           {googleDialer ? (
             <>
               <Text style={styles.stepText}>
@@ -217,7 +218,7 @@ const CallTrackingSetup = () => {
 
         <View style={styles.card}>
           <Text style={styles.stepTitle}>
-            {testResult?.ok ? '✅' : isDualSim ? '4️⃣' : '3️⃣'} Test it
+            {testResult?.ok ? '✅' : '4️⃣'} Test it
           </Text>
           <Text style={styles.stepText}>
             Make a short call to any number, come back, and tap Verify.
