@@ -7,7 +7,8 @@
  */
 import * as Sentry from '@sentry/react-native';
 
-export const SENTRY_DSN = '';
+export const SENTRY_DSN =
+  'https://ac9f5e887da9982b4fa659d6e393d40e@o4512636768419840.ingest.de.sentry.io/4512636796272720';
 
 export function initSentry() {
   if (!SENTRY_DSN) {
