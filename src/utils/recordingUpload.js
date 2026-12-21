@@ -151,8 +151,22 @@ export async function enqueueSharedRecording(call, filePath) {
   await saveQueue(addSharedToQueue(queue, call, filePath));
 }
 
+// Formats the compressor handles reliably. WAV is deliberately excluded:
+// the LAME-based encoder spins forever on WAV input, pinning the native
+// modules thread at 100% and freezing the whole app (seen on device with a
+// shared screen-recording .wav). Pure (unit-tested).
+const COMPRESS_SAFE_EXTENSIONS = ['m4a', 'mp3', 'aac', 'amr', 'awb', 'ogg', 'opus', '3gp', 'mp4'];
+export function canCompress(path) {
+  const ext = String(path || '').split('.').pop().toLowerCase();
+  return COMPRESS_SAFE_EXTENSIONS.includes(ext);
+}
+
 /** Compress to low-bitrate AAC; falls back to the original on failure. */
 async function compressRecording(path) {
+  if (!canCompress(path)) {
+    console.log('[recording] skipping compression for', path);
+    return path;
+  }
   try {
     const source = path.startsWith('file://') ? path : `file://${path}`;
     return await Audio.compress(source, { quality: 'low' });
@@ -180,6 +194,18 @@ function uploadRecording(item, filePath, sessionId) {
   });
 }
 
+/** Shared files live in app cache only until the upload is settled. */
+async function cleanupSharedFile(item) {
+  if (!item?.filePath) {
+    return;
+  }
+  try {
+    await ReactNativeBlobUtil.fs.unlink(item.filePath);
+  } catch (error) {
+    // best effort
+  }
+}
+
 // One upload at a time, across all callers.
 let processingInFlight = false;
 
@@ -204,6 +230,25 @@ export async function processRecordingQueue() {
       return; // everything is waiting out its retry delay
     }
     const rest = queue.filter((queued) => queued.callId !== item.callId);
+
+    // Give up quietly after MAX_ATTEMPTS (no recording on this device /
+    // recording off) — the call row itself is already saved.
+    if ((item.attempts || 0) >= MAX_ATTEMPTS) {
+      console.log('[recording] giving up on', item.callId, 'after', item.attempts, 'attempts');
+      await saveQueue(rest);
+      await cleanupSharedFile(item);
+      return;
+    }
+
+    // Persist the attempt BEFORE compressing/uploading: if the attempt hangs
+    // or kills the app (e.g. the compressor freezing on a bad file), the item
+    // must not retry instantly on every launch and brick the app forever.
+    const attempts = (item.attempts || 0) + 1;
+    await saveQueue([
+      ...rest,
+      { ...item, attempts, nextAttemptAt: Date.now() + backoffMs(attempts) },
+    ]);
+
     let done = false;
     try {
       // A user-shared file (Share to ConnectCRM) skips the OEM folder scan.
@@ -214,37 +259,16 @@ export async function processRecordingQueue() {
         done = await uploadRecording(item, compressedPath, sessionId);
         console.log('[recording] upload', item.callId, done ? 'OK' : 'FAILED');
       } else {
-        console.log('[recording] no file yet for', item.callId, 'attempt', (item.attempts || 0) + 1);
+        console.log('[recording] no file yet for', item.callId, 'attempt', attempts);
       }
     } catch (error) {
       console.log('[recording] attempt failed:', item.callId, error?.message);
     }
 
-    let leavingQueue = done;
     if (done) {
-      await saveQueue(rest);
-    } else {
-      const attempts = (item.attempts || 0) + 1;
-      // Give up quietly after MAX_ATTEMPTS (no recording on this device /
-      // recording off) — the call row itself is already saved.
-      if (attempts >= MAX_ATTEMPTS) {
-        console.log('[recording] giving up on', item.callId, 'after', attempts, 'attempts');
-        await saveQueue(rest);
-        leavingQueue = true;
-      } else {
-        await saveQueue([
-          ...rest,
-          { ...item, attempts, nextAttemptAt: Date.now() + backoffMs(attempts) },
-        ]);
-      }
-    }
-    // Shared files live in app cache only until the upload is settled.
-    if (leavingQueue && item.filePath) {
-      try {
-        await ReactNativeBlobUtil.fs.unlink(item.filePath);
-      } catch (error) {
-        // best effort
-      }
+      const fresh = await loadQueue();
+      await saveQueue(fresh.filter((queued) => queued.callId !== item.callId));
+      await cleanupSharedFile(item);
     }
   } finally {
     processingInFlight = false;

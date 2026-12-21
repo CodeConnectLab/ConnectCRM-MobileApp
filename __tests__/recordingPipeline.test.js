@@ -25,6 +25,7 @@ import {
   mergeRecentLinkedCalls,
   pickBestCandidate,
   addSharedToQueue,
+  canCompress,
 } from '../src/utils/recordingUpload';
 
 const CALL_START = 1_700_000_000_000;
@@ -152,6 +153,20 @@ describe('Share to ConnectCRM helpers', () => {
 
     it('returns null for no candidates', () => {
       expect(pickBestCandidate([], CALL_START)).toBeNull();
+    });
+  });
+
+  describe('canCompress (WAV freezes the LAME encoder — never compress it)', () => {
+    it('allows common compressed formats', () => {
+      expect(canCompress('/x/rec.m4a')).toBe(true);
+      expect(canCompress('/x/REC.MP3')).toBe(true);
+      expect(canCompress('/x/call.amr')).toBe(true);
+    });
+
+    it('rejects wav and unknown formats', () => {
+      expect(canCompress('/x/record-123.wav')).toBe(false);
+      expect(canCompress('/x/noext')).toBe(false);
+      expect(canCompress('')).toBe(false);
     });
   });
 
