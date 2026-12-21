@@ -4,6 +4,7 @@ const {
 
 exports.ImagerHanlde = {
   logo: require('../../assets/images/crmLogo.png'),
+  appIcon: require('../../assets/images/app_icon.png'),
   BottomNav: {
     menu: require('../../assets/images/menu.png'),
     home: require('../../assets/images/home.png'),

@@ -11,10 +11,12 @@ import {
   Text,
   StyleSheet,
   ScrollView,
+  Image,
   NativeModules,
   Platform,
 } from 'react-native';
 import DeviceInfo from 'react-native-device-info';
+import { ImagerHanlde } from '../../../utils/ImageProvider';
 import MainContainer from '../../../components/MainContainer';
 import { COLORS } from '../../../styles/themes';
 import { recordingInstructionsForBrand } from '../CallTrackingSetup';
@@ -137,9 +139,11 @@ const RecordingGuide = () => {
               </View>
               <View style={styles.mockApp}>
                 <TapTarget>
-                  <View style={[styles.mockAppIcon, styles.mockAppIconCrm]}>
-                    <Text style={styles.mockAppIconText}>C</Text>
-                  </View>
+                  <Image
+                    source={ImagerHanlde.appIcon}
+                    resizeMode="contain"
+                    style={styles.mockAppIconImg}
+                  />
                 </TapTarget>
                 <Text style={[styles.mockAppName, styles.mockAppNameCrm]}>ConnectCRM</Text>
               </View>
@@ -310,15 +314,10 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     backgroundColor: '#D1D5DB',
   },
-  mockAppIconCrm: {
-    backgroundColor: COLORS.Black,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  mockAppIconText: {
-    color: COLORS.White,
-    fontWeight: '700',
-    fontSize: 18,
+  mockAppIconImg: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
   },
   mockAppName: {
     fontSize: 11,
