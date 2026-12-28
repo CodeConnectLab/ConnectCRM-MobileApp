@@ -1,10 +1,11 @@
 import { View, StyleSheet, Dimensions, Text, ScrollView, RefreshControl, Image, Pressable } from "react-native"
 import { COLORS } from '../styles/themes';
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ImagerHanlde } from "../utils/ImageProvider";
 import { ScreenIdentifiers } from "../routes";
 import { navigate } from "../routes/RootNavigation";
 import { VersionView } from "../utils";
+import { isGoogleDialer } from "../utils/dialer";
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
 
@@ -122,6 +123,20 @@ const Sidebar = ({ user, onClose, onUpdate, refreshing = false, onRefresh, navig
                 },
                 {
                     id: 4,
+                    title: "SIM Settings",
+                    icon: ImagerHanlde.CallIcon.sim1_icon,
+                    ScreenName: ScreenIdentifiers.SimSettings,
+                    type: "Menu"
+                },
+                {
+                    id: 5,
+                    title: "How to send recordings",
+                    icon: ImagerHanlde.MenuNav.call,
+                    ScreenName: ScreenIdentifiers.RecordingGuide,
+                    type: "Menu"
+                },
+                {
+                    id: 6,
                     title: "Logout",
                     icon: ImagerHanlde.MenuNav.exit,
                     ScreenName: ScreenIdentifiers.LogoutScreen,
@@ -131,6 +146,11 @@ const Sidebar = ({ user, onClose, onUpdate, refreshing = false, onRefresh, navig
         },
     ];
     const [menuData, setMenuData] = useState(MenuList);
+    const [googleDialer, setGoogleDialer] = useState(false);
+
+    useEffect(() => {
+        isGoogleDialer().then(setGoogleDialer);
+    }, []);
 
     const userProfile = () => {
         return (
@@ -247,6 +267,10 @@ const Sidebar = ({ user, onClose, onUpdate, refreshing = false, onRefresh, navig
                     .filter(subItem => {
                         // Hide Product & Service menu when user is not Super Admin
                         if (subItem.title === "Product & Service" && user?.loginType !== 'Super Admin') {
+                            return false;
+                        }
+                        // Manual share guide only matters on Google-Dialer phones.
+                        if (subItem.title === "How to send recordings" && !googleDialer) {
                             return false;
                         }
                         return true;

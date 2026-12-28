@@ -28,6 +28,8 @@ import ProductService from '../Screen/afterAuth/Settings/ProductService';
 import CalendarScreen from '../Screen/afterAuth/Menu/CalendarScreen';
 import SimSettings from '../Screen/afterAuth/Settings/SimSettings';
 import CallTrackingSetup from '../Screen/afterAuth/CallTrackingSetup';
+import AttachRecording from '../Screen/afterAuth/AttachRecording';
+import RecordingGuide from '../Screen/afterAuth/RecordingGuide';
 
 export const ScreenIdentifiers = {
   SplashScreen: 'SplashScreen',
@@ -59,7 +61,9 @@ export const ScreenIdentifiers = {
   ProductService: 'ProductService',
   CalendarScreen: 'CalendarScreen',
   SimSettings: 'SimSettings',
-  CallTrackingSetup: 'CallTrackingSetup'
+  CallTrackingSetup: 'CallTrackingSetup',
+  AttachRecording: 'AttachRecording',
+  RecordingGuide: 'RecordingGuide',
 };
 
 export const Screens = {
@@ -92,5 +96,7 @@ export const Screens = {
   ProductService,
   CalendarScreen,
   SimSettings,
-  CallTrackingSetup
+  CallTrackingSetup,
+  AttachRecording,
+  RecordingGuide,
 };

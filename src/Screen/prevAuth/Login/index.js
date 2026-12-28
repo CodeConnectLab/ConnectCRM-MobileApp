@@ -21,6 +21,7 @@ import { COLORS } from '../../../styles/themes';
 import { validateEmail, VersionView } from '../../../utils';
 import { showToast } from '../../../components/showToast';
 import { API } from '../../../API';
+import { sendAppHeartbeat } from '../../../utils/appHeartbeat';
 import { END_POINT } from '../../../API/UrlProvider';
 import { dispatchUserLogin } from '../../../redux/actionDispatchers/auth-dispatchers';
 import { ScreenIdentifiers } from '../../../routes';
@@ -90,6 +91,10 @@ const LoginScreen = ({ user, authData }) => {
           );
 
           dispatchUserLogin(userLoginData);
+
+          // First check-in right after login so "app installed" shows
+          // immediately on the web (throttled to 12h inside).
+          sendAppHeartbeat(res?.data?.token);
 
           const AddData = {
             ...user,

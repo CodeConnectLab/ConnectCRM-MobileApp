@@ -9,7 +9,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   setItem: jest.fn(),
 }));
 jest.mock('react-native-blob-util', () => ({
-  fs: { isDir: jest.fn(), lstat: jest.fn() },
+  fs: { isDir: jest.fn(), lstat: jest.fn(), unlink: jest.fn() },
 }));
 jest.mock('react-native-compressor', () => ({
   Audio: { compress: jest.fn() },
@@ -17,7 +17,16 @@ jest.mock('react-native-compressor', () => ({
 jest.mock('../src/API', () => ({ API: { postFileUploadAPI: jest.fn() } }));
 
 import { matchRecordingToCall } from '../src/utils/recordingScanner';
-import { addToQueue, itemsFromSavedCalls } from '../src/utils/recordingUpload';
+import {
+  addToQueue,
+  itemsFromSavedCalls,
+  nextEligibleItem,
+  backoffMs,
+  mergeRecentLinkedCalls,
+  pickBestCandidate,
+  addSharedToQueue,
+  canCompress,
+} from '../src/utils/recordingUpload';
 
 const CALL_START = 1_700_000_000_000;
 const call = {
@@ -76,6 +85,25 @@ describe('itemsFromSavedCalls', () => {
   });
 });
 
+describe('retry backoff (recordings appear on disk late)', () => {
+  it('skips items still waiting out their delay, picks the eligible one', () => {
+    const now = 100000;
+    const queue = [
+      { callId: 'a', nextAttemptAt: now + 5000 },
+      { callId: 'b', nextAttemptAt: now - 1 },
+      { callId: 'c' },
+    ];
+    expect(nextEligibleItem(queue, now).callId).toBe('b');
+    expect(nextEligibleItem([queue[0]], now)).toBeUndefined();
+  });
+
+  it('backoff grows with attempts and caps at the last step', () => {
+    expect(backoffMs(1)).toBe(30e3);
+    expect(backoffMs(2)).toBe(60e3);
+    expect(backoffMs(99)).toBe(30 * 60e3);
+  });
+});
+
 describe('addToQueue', () => {
   it('skips callIds already queued', () => {
     const queue = [{ callId: 'a' }];
@@ -87,5 +115,73 @@ describe('addToQueue', () => {
     const queue = [{ callId: 'a' }, { callId: 'b' }];
     const next = addToQueue(queue, [{ callId: 'c' }], 2);
     expect(next.map((i) => i.callId)).toEqual(['b', 'c']);
+  });
+});
+
+describe('Share to ConnectCRM helpers', () => {
+  const linked = (callId, offsetMs) => ({
+    callId,
+    phoneNumber: '111',
+    timestamp: String(CALL_START + offsetMs),
+    duration: 30,
+  });
+
+  describe('mergeRecentLinkedCalls', () => {
+    it('dedupes by callId (newest data wins) and sorts newest first', () => {
+      const existing = [linked('a', 0), linked('b', 1000)];
+      const next = mergeRecentLinkedCalls(existing, [linked('b', 5000), linked('c', 2000)]);
+      expect(next.map((c) => c.callId)).toEqual(['b', 'c', 'a']);
+    });
+
+    it('caps the list', () => {
+      const existing = [linked('a', 0), linked('b', 1000)];
+      const next = mergeRecentLinkedCalls(existing, [linked('c', 2000)], 2);
+      expect(next.map((c) => c.callId)).toEqual(['c', 'b']);
+    });
+  });
+
+  describe('pickBestCandidate', () => {
+    const calls = [linked('old', 0), linked('mid', 60_000), linked('new', 120_000)];
+
+    it('picks the call closest to the file mtime', () => {
+      expect(pickBestCandidate(calls, CALL_START + 55_000).callId).toBe('mid');
+    });
+
+    it('falls back to the most recent call without an mtime', () => {
+      expect(pickBestCandidate(calls, 0).callId).toBe('new');
+    });
+
+    it('returns null for no candidates', () => {
+      expect(pickBestCandidate([], CALL_START)).toBeNull();
+    });
+  });
+
+  describe('canCompress (WAV freezes the LAME encoder — never compress it)', () => {
+    it('allows common compressed formats', () => {
+      expect(canCompress('/x/rec.m4a')).toBe(true);
+      expect(canCompress('/x/REC.MP3')).toBe(true);
+      expect(canCompress('/x/call.amr')).toBe(true);
+    });
+
+    it('rejects wav and unknown formats', () => {
+      expect(canCompress('/x/record-123.wav')).toBe(false);
+      expect(canCompress('/x/noext')).toBe(false);
+      expect(canCompress('')).toBe(false);
+    });
+  });
+
+  describe('addSharedToQueue', () => {
+    it('replaces a queued scanner item for the same call and resets attempts', () => {
+      const queue = [
+        { callId: 'a', attempts: 3, nextAttemptAt: 9 },
+        { callId: 'b' },
+      ];
+      const next = addSharedToQueue(queue, linked('a', 0), '/cache/rec.m4a');
+      expect(next.map((i) => i.callId)).toEqual(['b', 'a']);
+      const shared = next[1];
+      expect(shared.filePath).toBe('/cache/rec.m4a');
+      expect(shared.attempts).toBe(0);
+      expect(shared.nextAttemptAt).toBeUndefined();
+    });
   });
 });

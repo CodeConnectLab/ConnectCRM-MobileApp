@@ -26,6 +26,7 @@ import {
   annotateAndFilterLogs,
   selectNewLogs,
   withinSyncWindow,
+  shouldHoldSyncForSimConfig,
   mergeUploadedLogs,
 } from '../src/utils/callLogSync';
 
@@ -45,10 +46,10 @@ describe('usageForLog', () => {
     expect(usageForLog({ phoneAccountId: '000044445555666' }, SIMS)).toBe('PERSONAL');
   });
 
-  it('defaults to WORK with no config, no match, or unknown SIM', () => {
-    expect(usageForLog({ subscriptionId: 9 }, SIMS)).toBe('WORK');
-    expect(usageForLog({ subscriptionId: 1 }, [])).toBe('WORK');
-    expect(usageForLog({ phoneAccountId: null, subscriptionId: null }, SIMS)).toBe('WORK');
+  it('defaults to BOTH (privacy-first: only lead calls stored) with no config, no match, or unknown SIM', () => {
+    expect(usageForLog({ subscriptionId: 9 }, SIMS)).toBe('BOTH');
+    expect(usageForLog({ subscriptionId: 1 }, [])).toBe('BOTH');
+    expect(usageForLog({ phoneAccountId: null, subscriptionId: null }, SIMS)).toBe('BOTH');
   });
 });
 
@@ -92,10 +93,11 @@ describe('annotateAndFilterLogs', () => {
     expect(dropped).toHaveLength(1);
   });
 
-  it('old behavior without any config: everything uploads as WORK', () => {
+  it('without any config everything uploads as BOTH (server keeps lead calls only)', () => {
     const { uploadable, dropped } = annotateAndFilterLogs(logs, []);
     expect(uploadable).toHaveLength(2);
     expect(dropped).toHaveLength(0);
+    expect(uploadable.every((log) => log.simUsage === 'BOTH')).toBe(true);
   });
 });
 
@@ -104,6 +106,23 @@ describe('selectNewLogs', () => {
     const stored = [{ timestamp: '1' }];
     const logs = [{ timestamp: '1' }, { timestamp: '2' }];
     expect(selectNewLogs(logs, stored)).toEqual([{ timestamp: '2' }]);
+  });
+});
+
+describe('shouldHoldSyncForSimConfig (privacy: first sync before SIM setup)', () => {
+  it('holds sync on dual SIM with no saved config', () => {
+    expect(shouldHoldSyncForSimConfig([{}, {}], [])).toBe(true);
+    expect(shouldHoldSyncForSimConfig([{}, {}], null)).toBe(true);
+  });
+
+  it('does not hold once config is saved', () => {
+    expect(shouldHoldSyncForSimConfig([{}, {}], [{ usage: 'WORK' }])).toBe(false);
+  });
+
+  it('does not hold on single SIM or unknown SIM info', () => {
+    expect(shouldHoldSyncForSimConfig([{}], [])).toBe(false);
+    expect(shouldHoldSyncForSimConfig([], [])).toBe(false);
+    expect(shouldHoldSyncForSimConfig(null, null)).toBe(false);
   });
 });
 

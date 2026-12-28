@@ -47,6 +47,7 @@ export const END_POINT = {
     engagementReport: 'reports/engagement-per-day',
     // Per-SIM Work/Personal config — PUT saves the logged-in user's own.
     simConfig: 'sim-config',
+    appHeartbeat: 'users/app-heartbeat',
     // Call-recording upload (multipart 'file' + callHistoryId).
     callRecording: 'call-history/recording'
   },

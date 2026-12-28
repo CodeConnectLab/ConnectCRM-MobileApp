@@ -51,6 +51,7 @@ const CallTrackingSetup = () => {
   const [permissionsOk, setPermissionsOk] = useState(false);
   const [isDualSim, setIsDualSim] = useState(false);
   const [testResult, setTestResult] = useState(null);
+  const [googleDialer, setGoogleDialer] = useState(false);
   const brand = DeviceInfo.getBrand();
 
   const checkPermissions = async () => {
@@ -74,6 +75,16 @@ const CallTrackingSetup = () => {
 
   useEffect(() => {
     checkPermissions();
+    // Google Dialer keeps recordings private — no app can upload them.
+    (async () => {
+      try {
+        const dialer = await CallLogModule?.getDefaultDialer?.();
+        setGoogleDialer(dialer === 'com.google.android.dialer');
+      } catch (error) {
+        setGoogleDialer(false);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleGrantPermissions = async () => {
@@ -98,9 +109,18 @@ const CallTrackingSetup = () => {
       }
       const ageMinutes = (Date.now() - Number(latest.timestamp)) / 60000;
       if (ageMinutes <= 10) {
+        // Include SIM details so SIM-mapping problems are visible right here.
+        const simBits = [
+          latest.simSlot,
+          latest.subscriptionId != null ? `id ${latest.subscriptionId}` : null,
+        ]
+          .filter(Boolean)
+          .join(', ');
         setTestResult({
           ok: true,
-          text: `Found your call to ${latest.phoneNumber || 'a number'} — tracking works!`,
+          text: `Found your call to ${latest.phoneNumber || 'a number'}${
+            simBits ? ` (${simBits})` : ''
+          } — tracking works!`,
         });
       } else {
         setTestResult({
@@ -152,33 +172,53 @@ const CallTrackingSetup = () => {
           )}
         </View>
 
-        {isDualSim && (
-          <View style={styles.card}>
-            <Text style={styles.stepTitle}>2️⃣ Set up your SIMs</Text>
-            <Text style={styles.stepText}>
-              Tell us which SIM you use for work. Personal SIM calls never
-              leave your phone.
-            </Text>
-            <Pressable
-              style={styles.actionButton}
-              onPress={() => navigation.navigate(ScreenIdentifiers.SimSettings)}>
-              <Text style={styles.actionButtonText}>Open SIM settings</Text>
-            </Pressable>
-          </View>
-        )}
+        <View style={styles.card}>
+          <Text style={styles.stepTitle}>
+            2️⃣ {isDualSim ? 'Set up your SIMs' : 'Choose how your SIM is used'}
+          </Text>
+          <Text style={styles.stepText}>
+            {isDualSim
+              ? 'Tell us which SIM you use for work. Personal SIM calls never leave your phone.'
+              : 'By default only calls with your CRM leads are saved — personal calls never reach the company. Using a company phone? Pick Work so every call counts.'}
+          </Text>
+          <Pressable
+            style={styles.actionButton}
+            onPress={() => navigation.navigate(ScreenIdentifiers.SimSettings)}>
+            <Text style={styles.actionButtonText}>Open SIM settings</Text>
+          </Pressable>
+        </View>
 
         <View style={styles.card}>
-          <Text style={styles.stepTitle}>{isDualSim ? '3️⃣' : '2️⃣'} Turn on call recording</Text>
-          <Text style={styles.stepText}>{recordingInstructionsForBrand(brand)}</Text>
-          <Text style={styles.stepHint}>
-            Also turn OFF Wi-Fi calling (phone Settings → Connections) — calls
-            made over Wi-Fi cannot be recorded.
-          </Text>
+          <Text style={styles.stepTitle}>3️⃣ Turn on call recording</Text>
+          {googleDialer ? (
+            <>
+              <Text style={styles.stepText}>
+                This phone uses the Google Phone app, which keeps call
+                recordings private — they cannot upload automatically. To send
+                one to the CRM: open the Phone app → the call → Listen to
+                recording → Share → ConnectCRM. Your calls are tracked and
+                counted normally either way.
+              </Text>
+              <Pressable
+                style={styles.actionButton}
+                onPress={() => navigation.navigate(ScreenIdentifiers.RecordingGuide)}>
+                <Text style={styles.actionButtonText}>See step-by-step guide</Text>
+              </Pressable>
+            </>
+          ) : (
+            <>
+              <Text style={styles.stepText}>{recordingInstructionsForBrand(brand)}</Text>
+              <Text style={styles.stepHint}>
+                Also turn OFF Wi-Fi calling (phone Settings → Connections) — calls
+                made over Wi-Fi cannot be recorded.
+              </Text>
+            </>
+          )}
         </View>
 
         <View style={styles.card}>
           <Text style={styles.stepTitle}>
-            {testResult?.ok ? '✅' : isDualSim ? '4️⃣' : '3️⃣'} Test it
+            {testResult?.ok ? '✅' : '4️⃣'} Test it
           </Text>
           <Text style={styles.stepText}>
             Make a short call to any number, come back, and tap Verify.

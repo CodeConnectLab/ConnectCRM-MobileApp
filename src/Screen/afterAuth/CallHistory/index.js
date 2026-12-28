@@ -18,6 +18,7 @@ import {
 } from 'react-native';
 import { connect } from 'react-redux';
 import MainContainer from '../../../components/MainContainer';
+import { loadSimConfig, usageForLog } from '../../../utils/callLogSync';
 import { CallLogPermission } from '../../../utils/Permissions';
 import { ImagerHanlde } from '../../../utils/ImageProvider';
 import { COLORS } from '../../../styles/themes';
@@ -86,13 +87,21 @@ const CallHistory = ({ user, authData }) => {
     setLoading(true);
     try {
       const logs = await CallLogModule.getCallLogs(callType, "simSlot", offset);
+      // Personal/blocked SIM calls stay out of the app's work views too,
+      // matching what syncs to the CRM.
+      const sims = await loadSimConfig();
+      const visibleLogs = sims?.length
+        ? logs.filter(
+            log => !['PERSONAL', 'BLOCKED'].includes(usageForLog(log, sims)),
+          )
+        : logs;
       if (logs.length < offset) {
         setHasMore(false); // No more logs to load
         setRefreshing(false);
-
+        setCallLogs(visibleLogs);
       } else {
         setRefreshing(false);
-        setCallLogs(logs);
+        setCallLogs(visibleLogs);
       }
     } catch (error) {
       console.error(error);

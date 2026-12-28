@@ -6,8 +6,15 @@ import {COLORS} from '../../../styles/themes';
 import {ScreenIdentifiers} from '../../../routes';
 import {ImagerHanlde} from '../../../utils/ImageProvider';
 import {navigate} from '../../../routes/RootNavigation';
+import {isGoogleDialer} from '../../../utils/dialer';
 
 const Settings = ({user, authData}) => {
+  const [googleDialer, setGoogleDialer] = useState(false);
+
+  useEffect(() => {
+    isGoogleDialer().then(setGoogleDialer);
+  }, []);
+
   const SettingList = [
     {
       id: 1,
@@ -39,8 +46,20 @@ const Settings = ({user, authData}) => {
     //   img: ImagerHanlde.setting.subscription_icon,
     //   screen: null,
     // },
+    // Manual share guide — only relevant on Google-Dialer phones, where
+    // recordings can't upload automatically.
+    ...(googleDialer
+      ? [
+          {
+            id: 5,
+            title: 'How to send recordings',
+            img: ImagerHanlde.MenuNav.call,
+            screen: ScreenIdentifiers.RecordingGuide,
+          },
+        ]
+      : []),
     {
-      id: 5,
+      id: 6,
       title: 'Logout',
       img: ImagerHanlde.MenuNav.exit,
       screen: ScreenIdentifiers.LogoutScreen,
